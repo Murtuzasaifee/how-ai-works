@@ -1,0 +1,1206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tokenization &amp; BPE Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ================= DESIGN TOKENS (do not change per deck) ================= */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --purple:#0A8259;--deep:#161A20;--deeper:#0B0E12;--mid:#1E5E4A;--mid2:#34D399;
+  --lilac:#A7F3D0;--lilac2:#6EE7B7;--bg1:#FFFFFF;--bg2:#F3F5F7;
+  --ink:#111418;--muted:#5B6370;--muted2:#6B7380;--hair:#E2E6EA;--hair2:#EEF1F4;
+  --gold:#0A8259;--goldD:#34D399;--red:#D64545;--red2:#B83232;--mint:#9CE8C0;--ok:#2f8a5c;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --f-head:'Archivo',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  /* page (outside the 16:9 stage) follows the viewer theme */
+  --page:#E9EDF1;--railInk:#161A20;--railBg:rgba(255,255,255,.72);--railLine:rgba(10,130,89,.18);
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#07090C;--railInk:#EEF7F3;--railBg:rgba(11,14,18,.78);--railLine:rgba(167,243,208,.25)}}
+:root[data-theme="dark"]{--page:#07090C;--railInk:#EEF7F3;--railBg:rgba(11,14,18,.78);--railLine:rgba(167,243,208,.25)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;position:relative;overflow:hidden;background:var(--page);font-family:var(--f-head);-webkit-font-smoothing:antialiased;color:var(--ink)}
+.mono,.svm{font-family:var(--f-mono)}
+#viewport{position:absolute;left:0;right:0;top:0;bottom:64px}
+body.fs #viewport{bottom:0}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;border-radius:10px;overflow:hidden;box-shadow:0 30px 80px -30px rgba(11,14,18,.55)}
+body.fs #stage{border-radius:0;box-shadow:none}
+
+/* ================= SLIDE FRAME ================= */
+.slide{position:absolute;left:0;top:0;width:1920px;height:1080px;padding:72px 96px 80px;display:flex;flex-direction:column;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .55s ease,visibility 0s linear .55s}
+.slide.active{opacity:1;visibility:visible;transition:opacity .55s ease}
+.slide::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,var(--deeper),var(--purple) 22%,var(--mid2) 50%,var(--lilac) 78%,var(--goldD))}
+.dark{background:radial-gradient(120% 95% at 80% 12%,var(--mid) 0%,var(--deep) 46%,var(--deeper) 100%);color:#fff;--acc:var(--lilac);--trk:rgba(167,243,208,.25)}
+.light{background:linear-gradient(160deg,var(--bg1) 0%,var(--bg2) 100%);color:var(--ink);--acc:var(--purple);--trk:var(--hair)}
+
+.top{display:flex;justify-content:space-between;align-items:center;font:500 24px/1 var(--f-mono);letter-spacing:.18em;text-transform:uppercase}
+.eyebrow{color:var(--gold)}.dark .eyebrow{color:var(--goldD)}
+.top .right{display:flex;gap:44px;color:var(--muted2)}.dark .top .right{color:rgba(167,243,208,.85)}
+h1,h2{font-weight:900;letter-spacing:-.035em;line-height:1.0;margin:30px 0 0}
+h2{font-size:72px}
+h1 .l2,h2 .l2{display:block;color:var(--purple)}.dark h1 .l2,.dark h2 .l2{color:var(--lilac)}
+.body{flex:1;min-height:0;margin-top:36px;display:grid;gap:36px}
+.foot{display:flex;justify-content:space-between;align-items:flex-end;gap:48px;margin-top:26px;font-size:26px;line-height:1.3}
+.foot b{font-weight:800;max-width:1300px}
+.foot .src{font:400 24px var(--f-mono);color:var(--muted2);white-space:nowrap}.dark .foot .src{color:rgba(167,243,208,.75)}
+
+/* ================= COMPONENTS ================= */
+.card{background:#fff;border-radius:14px;border:1px solid var(--hair2);box-shadow:0 22px 50px -24px rgba(10,130,89,.38),0 2px 6px rgba(10,130,89,.06);padding:28px 32px;position:relative;min-height:0}
+.dark .card{background:rgba(255,255,255,.06);border:1px solid rgba(167,243,208,.22);box-shadow:0 30px 60px -30px rgba(0,0,0,.55)}
+.col{display:flex;flex-direction:column;gap:18px}
+.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.lab{font:500 24px/1.2 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted2)}
+.dark .lab{color:rgba(167,243,208,.9)}
+p{font-size:28px;line-height:1.38;margin:0;color:var(--muted)}.dark p{color:rgba(238,247,243,.82)}
+p b{color:var(--ink)}.dark p b{color:#fff}
+.chip{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;border-radius:999px;font:500 24px/1 var(--f-mono);letter-spacing:.04em;background:var(--bg2);color:var(--purple);border:1px solid var(--hair);white-space:nowrap}
+.dark .chip{background:rgba(167,243,208,.14);color:#F3F5F7;border-color:rgba(167,243,208,.32)}
+.chip i{width:14px;height:14px;border-radius:50%;display:inline-block;background:var(--c)}
+.chip b{color:var(--gold)}.dark .chip b{color:var(--goldD)}
+.btn{font:650 24px/1 var(--f-head);padding:15px 26px;border-radius:999px;border:0;background:var(--purple);color:#fff;cursor:pointer;display:inline-flex;gap:12px;align-items:center;transition:transform .2s var(--ease),background .2s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--purple);border:2px solid var(--lilac);padding:13px 24px}
+.btn.on{background:var(--gold);color:#fff}
+.dark .btn{background:var(--lilac);color:var(--deeper)}
+.dark .btn.ghost{background:transparent;color:#F3F5F7;border-color:rgba(167,243,208,.5)}
+.dark .btn.on{background:var(--goldD);color:var(--deeper)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--goldD);outline-offset:3px}
+.ro{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ro .k{font:500 24px/1.1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted2)}
+.dark .ro .k{color:rgba(167,243,208,.85)}
+.ro .v{font:800 58px/1 var(--f-head);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ro .v.pur{color:var(--purple)}.dark .ro .v.pur{color:var(--lilac)}
+.ro .v.gold{color:var(--gold)}.dark .ro .v.gold{color:var(--goldD)}
+.ro .v.ok{color:var(--ok)}.dark .ro .v.ok{color:var(--mint)}
+.ro .v.bad{color:var(--red2)}
+.ctl{display:grid;grid-template-columns:150px 1fr 120px;align-items:center;gap:22px}
+.ctl label{font:500 24px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.dark .ctl label{color:rgba(167,243,208,.9)}
+.ctl output{font:700 26px/1 var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--acc) var(--p,0%),var(--trk) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;border-radius:50%;background:#fff;border:7px solid var(--acc);margin-top:-12px;box-shadow:0 4px 14px rgba(11,14,18,.35)}
+input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:var(--trk)}
+input[type=range]::-moz-range-progress{height:8px;border-radius:8px;background:var(--acc)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:7px solid var(--acc)}
+.callout{display:flex;gap:20px;align-items:center;padding:20px 28px;border-radius:14px;background:var(--purple);color:#fff;font-size:28px;line-height:1.3;font-weight:600}
+.dark .callout{background:var(--lilac);color:var(--deeper)}
+.num-card{display:flex;flex-direction:column;gap:14px;padding:28px 30px}
+.num-card .n{font:850 64px/1 var(--f-head);color:var(--gold);font-variation-settings:'wdth' 115}
+.dark .num-card .n{color:var(--goldD)}
+.num-card h3{margin:0;font-size:34px;font-weight:800;letter-spacing:-.02em}
+.num-card p{font-size:26px}
+.num-card.tall{justify-content:space-between}
+.num-card.tall .n{font-size:132px;line-height:.85;letter-spacing:-.04em}
+.num-card.tall p{font-size:29px;line-height:1.32}
+.num-card .bar{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--purple),var(--lilac));margin:6px 0 2px}
+.mega{font-weight:900;font-size:220px;line-height:.82;letter-spacing:-.05em;font-variation-settings:'wdth' 125;font-stretch:125%;background:linear-gradient(100deg,#fff 10%,var(--lilac) 60%,var(--goldD) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-left:-8px}
+.hero-num{font-weight:900;font-size:232px;line-height:.85;letter-spacing:-.05em;font-variation-settings:'wdth' 118;font-variant-numeric:tabular-nums;color:#fff}
+.hero-num small{font-size:120px;color:var(--lilac)}
+.li{display:grid;grid-template-columns:48px 1fr;gap:16px;align-items:start;font-size:32px;line-height:1.35;color:var(--muted)}
+.li .m{font:800 30px/1.2 var(--f-head)}
+.li.no .m{color:var(--red2)}.li.yes .m{color:var(--ok)}
+.li b{color:var(--ink)}
+
+/* ================= MOTION ================= */
+.r{opacity:0;transform:translateY(26px);transition:opacity .76s var(--ease),transform .76s var(--ease)}
+.r.in{opacity:1;transform:none}
+[data-step]{opacity:0;transform:translateY(26px);transition:opacity .76s var(--ease),transform .76s var(--ease)}
+[data-step].on{opacity:1;transform:none}
+
+/* ================= EXPLAINER COMPONENTS (reuse as-is; add slide-specific CSS below) ================= */
+.hero{flex:1;display:grid;grid-template-columns:1fr 700px;align-items:center;gap:40px;min-height:0}
+h1{font-size:60px;font-weight:850;letter-spacing:-.03em;line-height:1.05;margin-top:40px;max-width:1000px}
+.mega.two{font-size:168px;line-height:.86;font-variation-settings:'wdth' 112;font-stretch:112%}
+.chips{display:flex;flex-wrap:wrap;gap:14px;margin-top:44px;max-width:1040px}
+.svm{font-family:var(--f-mono)}
+.sva{font-family:var(--f-head)}
+.stack{display:flex;flex-direction:column;gap:16px;min-height:0}
+.ros{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.ros.two{grid-template-columns:1fr 1fr}
+.btnrow{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.btn.sm{padding:12px 20px}
+.math{font:500 26px/1.5 var(--f-mono);color:var(--ink)}
+.dark .math{color:#F3F5F7}
+.math .g{color:var(--gold)}.dark .math .g{color:var(--goldD)}
+.math .p{color:var(--purple);font-weight:700}.dark .math .p{color:var(--lilac)}
+.math .ok{color:var(--ok)}.dark .math .ok{color:var(--mint)}
+.math .bad{color:var(--red2)}.dark .math .bad{color:#FF9A9A}
+.fx{font:600 30px/1.35 var(--f-mono);color:var(--purple);letter-spacing:-.01em}
+.dark .fx{color:var(--lilac)}
+.verdict{display:inline-flex;align-items:center;gap:10px;padding:8px 18px;border-radius:999px;font:600 24px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase}
+.verdict.bad{background:rgba(204,75,75,.12);color:var(--red2);border:1px solid rgba(204,75,75,.4)}
+.verdict.ok{background:rgba(47,138,92,.12);color:var(--ok);border:1px solid rgba(47,138,92,.4)}
+.dark .verdict.ok{background:rgba(156,232,192,.12);color:var(--mint);border-color:rgba(156,232,192,.4)}
+.dark .verdict.bad{background:rgba(204,75,75,.18);color:#FFB0B0;border-color:rgba(255,154,154,.45)}
+
+/* formula / statement cards */
+.stmt{display:grid;grid-template-columns:70px 1fr;gap:18px;align-items:center;padding:20px 26px}
+.stmt .k{font:850 46px/1 var(--f-head);color:var(--gold);font-variation-settings:'wdth' 115}
+.dark .stmt .k{color:var(--goldD)}
+.stmt h3{margin:0 0 4px;font-size:30px;font-weight:800;letter-spacing:-.02em}
+.stmt p{font-size:26px;line-height:1.3}
+
+/* issue cards */
+.issue{display:grid;grid-template-columns:64px 1fr;gap:18px;align-items:start;padding:20px 26px}
+.issue .k{font:850 44px/1 var(--f-head);color:var(--gold);font-variation-settings:'wdth' 115}
+.dark .issue .k{color:var(--goldD)}
+.issue h3{margin:0 0 4px;font-size:30px;font-weight:800;letter-spacing:-.02em}
+.issue p{font-size:25px;line-height:1.3}
+
+/* memory tier rows */
+.tier{display:grid;grid-template-columns:1fr;gap:4px;padding:14px 24px;border-left:6px solid var(--hair);border-radius:12px;background:rgba(255,255,255,.55);transition:background .5s var(--ease),border-color .5s var(--ease),box-shadow .5s var(--ease)}
+.tier .hd{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.tier h3{margin:0;font-size:29px;font-weight:800;letter-spacing:-.02em}
+.tier .sz{font:500 24px var(--f-mono);color:var(--gold);white-space:nowrap}
+.tier p{font-size:25px;line-height:1.28}
+.tier.hl{background:#fff;border-left-color:var(--gold);box-shadow:0 22px 50px -24px rgba(10,130,89,.38)}
+
+/* code panel */
+.code{background:#0B0E12;border-radius:14px;padding:22px 0;font:400 22px/1.42 var(--f-mono);color:#E8ECF0;border:1px solid rgba(167,243,208,.22);box-shadow:0 30px 60px -30px rgba(11,14,18,.6);overflow:hidden;min-height:0}
+.code .ln{display:grid;grid-template-columns:56px 1fr;padding:0 24px 0 0;white-space:pre;transition:opacity .45s var(--ease),background .45s var(--ease)}
+.code .ln::before{content:attr(data-n);text-align:right;padding-right:18px;color:rgba(167,243,208,.45)}
+.code.focus .ln{opacity:.32}
+.code.focus .ln.hl{opacity:1;background:rgba(52,211,153,.14)}
+.code .kw{color:#34D399}.code .nu{color:#9CE8C0}.code .fn{color:#A7F3D0}.code .cm{color:rgba(167,243,208,.62);font-style:italic}.code .st{color:#8BE9C1}
+.ann{display:grid;grid-template-columns:110px 1fr;gap:16px;align-items:start;padding:18px 24px}
+.ann .k{font:600 24px/1.2 var(--f-mono);color:var(--gold);letter-spacing:.04em}
+.dark .ann .k{color:var(--goldD)}
+.ann p{font-size:25px;line-height:1.3}
+
+/* SVG text classes */
+svg text{font-family:var(--f-head)}
+.t24{font:500 24px var(--f-mono)}
+.t26b{font:800 26px var(--f-head)}
+.t30b{font:800 30px var(--f-head)}
+.t34b{font:850 34px var(--f-head)}
+
+/* tier / element highlight in SVGs */
+.pyr .tr path{transition:fill .5s,stroke .5s,opacity .5s}
+.pyr.f .tr{opacity:.35;transition:opacity .5s}
+.pyr.f .tr.hl{opacity:1}
+.chip-svg .sm rect.box{transition:stroke .4s,fill .4s}
+.chip-svg .tc{transition:fill .3s}
+
+/* standard attention pipeline */
+.pipe .kn rect{fill:rgba(255,255,255,.07);stroke:rgba(167,243,208,.45);stroke-width:2;transition:all .4s}
+.pipe .kn.hl rect{fill:rgba(52,211,153,.2);stroke:#34D399;stroke-width:3}
+.pipe .kn.dim{opacity:.35}
+.pipe .kn{transition:opacity .4s}
+
+/* evolution cards */
+.ev{display:flex;flex-direction:column;gap:10px;padding:24px 26px}
+.ev .yr{font:850 56px/1 var(--f-head);color:var(--gold);letter-spacing:-.03em;font-variation-settings:'wdth' 112}
+.ev h3{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em}
+.ev .gpu{font:500 24px var(--f-mono);color:var(--muted2);letter-spacing:.06em;text-transform:uppercase}
+.ev p{font-size:24px;line-height:1.3}
+.ev .big{font:850 44px/1 var(--f-head);color:var(--purple);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:auto}
+.ev .big small{font:500 24px var(--f-mono);color:var(--muted2);letter-spacing:0;display:block;margin-top:6px}
+
+.sum{display:grid;grid-template-columns:76px 1fr;gap:18px;align-items:start;padding:26px 28px}
+.sum .k{font:850 60px/1 var(--f-head);color:var(--goldD);font-variation-settings:'wdth' 115}
+.sum p{font-size:28px;line-height:1.34}
+.ovl{position:absolute;bottom:18px;left:38.5%;display:flex;gap:12px;z-index:2}
+/* by-hand trace table */
+table.trace{width:100%;border-collapse:collapse;font:500 26px/1.2 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+table.trace th{font:500 24px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted2);text-align:right;padding:12px 14px;border-bottom:2px solid var(--hair)}
+table.trace th:nth-child(-n+3),table.trace td:nth-child(-n+3){text-align:left}
+table.trace td{padding:13px 14px;text-align:right;border-bottom:1px solid var(--hair2);white-space:nowrap}
+table.trace td:first-child{font-weight:700;color:var(--purple)}
+table.trace td.hlc{color:var(--gold);font-weight:700}
+table.trace td.dim{color:var(--muted2)}
+table.trace tr.ex td{color:var(--ok);font-weight:700;border-bottom:0}
+table.trace tr[data-step]{transform:none}
+table.trace tr[data-step]:not(.on){opacity:.08}
+table.trace tr[data-step].on{opacity:1;background:transparent;transition:opacity .6s var(--ease)}
+/* ================= CHROME: rail, pills, slide panel ================= */
+#rail{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;justify-content:center;gap:18px;color:var(--railInk);font:500 14px var(--f-mono);padding:0 16px}
+#rail button{background:var(--railBg);border:1px solid var(--railLine);color:var(--railInk);width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:18px;display:grid;place-items:center}
+#dots{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+#dots button{width:10px;height:10px;padding:0;border-radius:50%;background:var(--railLine);border:0}
+#dots button.cur{background:var(--railInk);width:26px;border-radius:6px}
+#dots button.hid{opacity:.25}
+#count{min-width:150px;letter-spacing:.06em}
+body.fs #rail{display:none}
+.pill{position:absolute;z-index:5;background:var(--railBg);color:var(--railInk);border:1px solid var(--railLine);border-radius:999px;padding:10px 18px;font:500 14px var(--f-mono);cursor:pointer;backdrop-filter:blur(8px);transition:opacity .4s}
+#fsbtn{right:20px;bottom:76px}#hidebtn{right:210px;bottom:76px}
+body.fs #fsbtn,body.fs #hidebtn{bottom:20px}
+body.idle .pill{opacity:0;pointer-events:none}
+body.idle{cursor:none}
+#notes{position:absolute;left:20px;bottom:76px;z-index:6;width:min(560px,60vw);max-height:40vh;overflow:auto;background:var(--railBg);backdrop-filter:blur(14px);border:1px solid var(--railLine);border-radius:14px;padding:14px 18px;color:var(--railInk);font:400 15px/1.5 var(--f-head);display:none}
+#notes.open{display:block}#notes h4{margin:0 0 6px;font:700 12px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+body.fs #notes{bottom:20px}
+#panel{position:absolute;right:20px;bottom:130px;z-index:6;width:340px;max-height:70vh;overflow:auto;background:var(--railBg);backdrop-filter:blur(14px);border:1px solid var(--railLine);border-radius:14px;padding:14px;color:var(--railInk);font:500 13px var(--f-mono);display:none}
+#panel.open{display:block}
+#panel label{display:flex;gap:10px;align-items:center;padding:6px 4px;cursor:pointer}
+#panel h4{margin:2px 4px 8px;font:700 12px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+@media (max-width:640px){#dots{display:none}#count{min-width:0}#hidebtn{display:none}}
+@media (prefers-reduced-motion:reduce){.r,[data-step],.slide{transition:none!important}}
+@media print{
+  @page{size:1920px 1080px;margin:0}
+  :root{padding:0}
+  html,body{height:auto;overflow:visible;background:#fff}
+  #viewport{position:static}
+  #stage{position:static;transform:none!important;width:1920px;height:auto;box-shadow:none;border-radius:0;overflow:visible}
+  .slide{position:relative;opacity:1!important;visibility:visible!important;break-after:page;page-break-after:always}
+  .slide.hidden-slide{display:none}
+  .r,[data-step]{opacity:1!important;transform:none!important}
+  #rail,.pill,#panel,#notes{display:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* ================= DECK-SPECIFIC CSS (tokenization & BPE) ================= */
+.tk{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:54px;padding:0 12px;margin:4px 4px 4px 0;border-radius:10px;font:600 30px/1 var(--f-mono);white-space:pre;transition:background .4s var(--ease),color .4s,box-shadow .4s,transform .4s var(--ease)}
+.light .tk.a{background:#D8F3E7;color:#0B3B2A}.light .tk.b{background:#BCEAD5;color:#0B3B2A}
+.dark .tk.a{background:rgba(167,243,208,.16);color:#E8F5FA}.dark .tk.b{background:rgba(167,243,208,.30);color:#E8F5FA}
+.tk.hl{background:#34D399!important;color:#062B1D!important;box-shadow:0 6px 18px -6px rgba(52,211,153,.85)}
+.tk.new{box-shadow:0 0 0 4px #34D399}.light .tk.new{box-shadow:0 0 0 4px #0A8259}
+.tk.unk{background:rgba(209,75,75,.16)!important;color:#B93A3A!important;box-shadow:inset 0 0 0 2px rgba(209,75,75,.6)}
+.dark .tk.unk{color:#FFB0B0!important}
+.tk.sm{min-width:34px;height:46px;font-size:28px;padding:0 8px;margin:3px 3px 3px 0}
+.tkrow{display:flex;flex-wrap:wrap;align-items:center}
+.tgrid{display:flex;flex-wrap:wrap;gap:6px 0;min-height:104px;align-content:flex-start}
+.tcol{display:flex;flex-direction:column;align-items:center;gap:2px}
+.tcol.gap{margin-left:26px}
+.tid{font:600 24px/1.2 var(--f-mono);color:var(--gold)}.dark .tid{color:var(--goldD)}
+.tid.bad{color:var(--red2)}.dark .tid.bad{color:#FFB0B0}
+input[type=text]{font:600 30px/1 var(--f-mono);padding:16px 20px;border-radius:12px;border:2px solid var(--hair);background:#fff;color:var(--ink);width:100%;outline:none}
+input[type=text]:focus{border-color:var(--gold)}
+.dark input[type=text]{background:rgba(255,255,255,.08);border-color:rgba(167,243,208,.35);color:#fff}
+.wrow{display:grid;grid-template-columns:190px 1fr;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--hair2)}
+.wrow:last-child{border-bottom:0}.dark .wrow{border-color:rgba(167,243,208,.16)}
+.wrow .w{font:600 26px/1.1 var(--f-mono);color:var(--muted)}.dark .wrow .w{color:rgba(232,245,250,.85)}
+.wrow .w b{color:var(--gold)}.dark .wrow .w b{color:var(--goldD)}
+.prow{display:grid;grid-template-columns:150px 1fr 48px;gap:14px;align-items:center;padding:7px 0}
+.prow .pn{font:600 26px var(--f-mono)}
+.prow .pb{height:24px;border-radius:6px;background:var(--trk);position:relative;overflow:hidden}
+.prow .pb i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:6px;transition:width .6s var(--ease)}
+.prow.best .pb i{background:#34D399}.light .prow.best .pb i{background:#0A8259}
+.prow.best .pn,.prow.best .pc{color:var(--goldD)}.light .prow.best .pn,.light .prow.best .pc{color:var(--gold)}
+.prow .pc{font:700 26px var(--f-mono);text-align:right}
+.vrow{display:flex;justify-content:space-between;gap:12px;font:600 26px/1.15 var(--f-mono);padding:8px 0;border-bottom:1px solid rgba(167,243,208,.16)}
+.vrow b{color:var(--goldD)}.vrow.last{color:var(--goldD)}.vrow.dimr{opacity:.7}
+.hd-row{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(167,243,208,.16)}
+.hd-row:last-child{border-bottom:0}
+.hd-w{font:600 26px/1.1 var(--f-mono);color:rgba(232,245,250,.9)}.hd-w em{display:block;font-style:normal;font-size:24px;color:var(--goldD)}
+.hd-cap{font:500 26px/1.3 var(--f-mono);color:rgba(232,245,250,.85);margin-top:14px}.hd-cap b{color:var(--goldD)}
+.cap{font:500 26px/1.3 var(--f-mono);color:var(--muted)}.cap b{color:var(--gold)}
+.dark .cap{color:rgba(232,245,250,.85)}.dark .cap b{color:var(--goldD)}
+.erow{display:grid;grid-template-columns:190px 1fr;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--hair2);opacity:0;transform:translateY(10px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.erow.on{opacity:1;transform:none}.erow:last-child{border-bottom:0}
+.erow .en{font:600 24px var(--f-mono);color:var(--gold)}
+table.cmp{width:100%;border-collapse:collapse;font:600 26px/1.2 var(--f-head)}
+table.cmp th{font:500 24px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted2);text-align:left;padding:12px 10px;border-bottom:2px solid var(--hair)}
+table.cmp td{padding:16px 10px;border-bottom:1px solid var(--hair2)}
+table.cmp td:first-child{font:500 24px var(--f-mono);color:var(--muted2);text-transform:uppercase}
+.dark table.cmp th{color:rgba(167,243,208,.85);border-color:rgba(167,243,208,.3)}.dark table.cmp td{border-color:rgba(167,243,208,.16);color:#fff}.dark table.cmp td:first-child{color:rgba(167,243,208,.85)}
+table.cmp .gd{color:var(--ok)}.dark table.cmp .gd{color:var(--mint)}table.cmp .bd{color:var(--red2)}.dark table.cmp .bd{color:#FFB0B0}table.cmp .md{color:var(--gold)}.dark table.cmp .md{color:var(--goldD)}
+.seg{display:flex;height:64px;border-radius:12px;overflow:hidden;gap:3px}
+.seg i{display:block;height:100%;min-width:6px;transition:flex-grow .4s var(--ease)}
+.bigtot{font:900 128px/0.9 var(--f-head);letter-spacing:-.045em;font-variant-numeric:tabular-nums;font-variation-settings:'wdth' 112}
+.eq{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font:600 28px/1 var(--f-mono)}
+.eq .op{color:var(--goldD);font-weight:700}
+.eq .chip{font-size:26px}
+.hbar{display:grid;grid-template-columns:300px 1fr 150px;gap:16px;align-items:center;padding:10px 0}
+.hbar .nm{font:700 28px/1.1 var(--f-head)}.hbar .nm small{display:block;font:500 24px var(--f-mono);color:var(--muted2);margin-top:4px}
+.hbar .tr{height:34px;border-radius:8px;background:var(--hair2);overflow:hidden}.dark .hbar .tr{background:rgba(167,243,208,.14)}
+.hbar .tr i{display:block;height:100%;width:0;background:var(--purple);border-radius:8px;transition:width 1.1s var(--ease)}.dark .hbar .tr i{background:var(--lilac)}
+.hbar .tr i.g{background:#0A8259}.dark .hbar .tr i.g{background:#34D399}.hbar .tr i.r{background:var(--red)}
+.hbar .vl{font:700 28px var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+.bcol{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 16px;border-radius:14px;border:1px solid var(--hair);background:var(--bg1);min-width:110px}
+.bch{font:700 44px/1 var(--f-head);color:var(--ink)}
+.bhex{font:600 26px/1.1 var(--f-mono);color:var(--gold);text-align:center}
+.bn{font:500 24px var(--f-mono);color:var(--muted2)}
+.chunk{display:inline-flex;margin:0 8px 14px 0;padding:6px 6px 6px 10px;border-radius:14px;border:2px dashed rgba(167,243,208,.5)}
+.chunk .tk{margin:0}
+.algo{display:flex;flex-direction:column;gap:12px;padding:26px 30px}
+.algo h3{margin:0;font:850 44px/1 var(--f-head);letter-spacing:-.02em;color:var(--purple)}.dark .algo h3{color:var(--lilac)}
+.algo .how{font:700 27px/1.25 var(--f-head)}
+.algo p{font-size:25px;line-height:1.3}
+.algo .used{font:500 24px/1.3 var(--f-mono);color:var(--gold);margin-top:auto}.dark .algo .used{color:var(--goldD)}
+.dark .algo .how{color:#fff}
+.mini{font:500 24px/1.3 var(--f-mono)}
+.math .row2{display:block}
+.dark .ro .v.bad{color:#FF9A9A}
+.dark table.trace{color:#fff}
+.dark table.trace th{color:rgba(167,243,208,.85);border-color:rgba(167,243,208,.3)}
+.dark table.trace td{border-color:rgba(167,243,208,.16)}
+.dark table.trace td:first-child{color:var(--lilac)}
+.dark table.trace td.hlc{color:var(--goldD)}
+.dark table.trace td.dim{color:rgba(167,243,208,.6)}
+.dark table.trace tr.ex td{color:var(--mint)}
+table.trace td.sgm{text-align:left;font-size:24px;letter-spacing:0}
+table.trace.t24{font-size:24px}
+table.trace.t24 td,table.trace.t24 th{padding:11px 9px}
+.dark .card p b{color:#fff}
+table.trace.tight td,table.trace.tight th{padding:6px 10px}
+.vc{display:inline-flex;gap:8px;align-items:baseline;padding:6px 12px;margin:0 8px 8px 0;border-radius:10px;border:1px solid var(--hair);font:600 26px/1.1 var(--f-mono);color:var(--ink);background:var(--bg1)}
+.vc i{font-style:normal;font-size:24px;color:var(--gold)}
+.vc.sm{padding:3px 10px;margin:0 6px 6px 0;font-size:24px}
+.vc.on{background:#34D399;border-color:#0A8259;color:#062B1D}.vc.on i{color:#063B28}
+.chunk{flex-direction:column;align-items:center;gap:2px;padding:6px 10px 4px}
+.bcol{min-width:90px;padding:12px 10px}
+.algo .how{font-size:30px}.algo p{font-size:27px}
+.algo .ex{font:500 26px/1.3 var(--f-mono);padding:12px 14px;border-radius:10px;background:rgba(167,243,208,.12);color:#fff}
+table.trace.l5 th:nth-child(-n+5),table.trace.l5 td:nth-child(-n+5){text-align:left}
+#s2grid .tk,#s4grid .tk{margin-bottom:2px}
+#a3grid .tcol{margin-right:16px}
+.wx{display:flex;flex-direction:column;padding:20px 26px}
+.wn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--purple);color:#fff;font:700 22px var(--f-head);margin-right:10px;letter-spacing:0}
+.wx .erow{grid-template-columns:200px 1fr;padding:3px 0}
+.wx .erow .en{font-size:24px}
+.flows{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.flow{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:18px 20px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(167,243,208,.18)}
+.flow .lab{margin-bottom:8px}
+.fs{font:600 25px/1.2 var(--f-head);padding:10px 14px;border-radius:10px;background:rgba(167,243,208,.12);color:#fff}
+.fs.u{background:#34D399;color:#062B1D;font-weight:800}
+.fa{text-align:center;font:700 22px/1 var(--f-mono);color:var(--goldD)}
+table.trace tr.nw td{color:inherit}
+
+.pane{display:none}.pane.on{display:block;animation:paneIn .45s var(--ease)}@keyframes paneIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<section class="slide dark" data-id="title" data-title="Title" data-notes="Tokenization turns text into numbered pieces. BPE is the method that decides which pieces exist. Point at the card on the right: it is running real BPE merges on three words. Notice that &#x27;lowest&#x27; was never in the training text, yet it ends up as two known pieces.">
+  <div class="top r"><span class="eyebrow">Explainer · How language models read text</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <div class="hero">
+    <div>
+      <div class="mega two r">Tokens<br>&amp; BPE</div>
+      <h1 class="r">Text becomes token IDs.<span class="l2">BPE decides the pieces.</span></h1>
+      <div class="chips r"><span class="chip"><b>1</b> Tokens</span><span class="chip"><b>2</b> Subwords</span><span class="chip"><b>3</b> BPE</span><span class="chip"><b>4</b> Vocab size</span><span class="chip"><b>5</b> Bytes</span><span class="chip"><b>6</b> Trade-offs</span></div>
+    </div>
+    <div class="r"><div class="card" id="heroDemo" style="width:680px"></div></div>
+  </div>
+  <div class="foot r"><b>Press → or Space to begin. F full screen · H hide slides · N notes.</b><span class="src">Sennrich et al., 2016 · Radford et al., 2019</span></div>
+</section>
+<section class="slide light" data-id="what" data-title="What a token is" data-notes="A model cannot read letters. It reads numbers. Tokenization cuts the text into pieces and looks up the number of each piece. Type in the box: the toy vocabulary only knows ten letters, so other characters become UNK. That gap is fixed later with bytes.">
+  <div class="top r"><span class="eyebrow">01 · What a token is</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">A model reads numbers, not letters.<span class="l2">Tokenization turns text into IDs.</span></h2>
+  <div class="body" style="grid-template-columns:1.2fr 1fr"><div class="card col r" style="gap:12px" data-interactive>
+    <div class="lab">Text · type here</div>
+    <input id="s2in" type="text" maxlength="22" spellcheck="false" autocomplete="off" value="lowest newer">
+    <div class="lab" style="margin-top:8px">Tokens and their IDs</div>
+    <div class="tgrid" id="s2grid" style="min-height:96px"></div>
+    <div class="lab" style="margin-top:6px">Vocabulary · ID → token · used tokens in gold</div>
+    <div class="tkrow" id="s2voc"></div>
+    <div class="cap" style="margin-top:auto">Toy vocabulary · <b id="s2v">20</b> tokens · letters d e i l n o r s t w, plus 10 merges</div>
+  </div>
+  <div class="col" style="gap:16px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Split</h3><p>The text is cut into pieces called tokens.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Look up</h3><p>Each token has one fixed ID in the vocabulary.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Embed</h3><p>The model turns each ID into a vector of numbers.</p></div></div><div data-step="4"><div class="callout">Which pieces should a token be? Three options.</div></div></div></div>
+  <div class="foot r"><b>A token is a piece of text with a fixed ID.</b><span class="src">Toy vocabulary · computed live</span></div>
+</section>
+
+<section class="slide dark" data-id="chars" data-title="Option 1 · characters" data-notes="Option one: every character is a token. The vocabulary is tiny, about 256 byte values. But look at the length: one token per character. Drag the slider. Attention compares every token with every other token, so 4,000 characters means 16 million pairs.">
+  <div class="top r"><span class="eyebrow">02 · Option 1: characters</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Characters: a tiny vocabulary.<span class="l2">But the sequences get very long.</span></h2>
+  <div class="body" style="grid-template-columns:1.1fr 1fr"><div class="card col r" style="gap:10px">
+    <div class="lab">One token per character · <span id="s3n">0</span> / 36 shown</div>
+    <div class="tkrow" id="s3chips" style="min-height:150px;align-content:flex-start"></div>
+    <div style="display:grid;grid-template-columns:250px 1fr;gap:28px;margin-top:auto;align-items:end">
+      <div><div class="lab" style="margin-bottom:8px">Pair table · <span id="s3sp">0</span> pairs</div><canvas id="s3cv" width="250" height="250"></canvas></div>
+      <div class="stack" style="gap:22px">
+        <div class="ro"><span class="k">Vocabulary</span><span class="v pur">≈ 256</span></div>
+        <div class="ro"><span class="k">Tokens (slider)</span><span class="v gold" id="s3tok">36</span></div>
+        <div class="ro"><span class="k">N × N pairs</span><span class="v bad" id="s3pairs">1,296</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="col" style="gap:16px">
+    <div class="card r"><div class="ctl"><label>Length</label><input id="s3rng" type="range" min="20" max="4000" step="1" value="36"><output id="s3out">36</output></div></div><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Tiny vocabulary</h3><p>Bytes have only 256 possible values.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Long sequences</h3><p>Every character is a token, so 4,000 characters is 4,000 tokens.</p></div></div><div data-step="3"><div class="callout">Attention compares every token pair: N tokens → N × N pairs.</div></div></div></div>
+  <div class="foot r"><b>Characters keep the vocabulary tiny but make the sequence long.</b><span class="src">Computed live · slider = characters</span></div>
+</section>
+
+<section class="slide light" data-id="words" data-title="Option 2 · whole words" data-notes="Option two: every word is a token. Sequences are short. But every form of a word needs its own entry, and any word missing from the vocabulary becomes UNK, so its meaning is lost. Try typing a made-up word.">
+  <div class="top r"><span class="eyebrow">02 · Option 2: whole words</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Words: short sequences, huge vocabulary.<span class="l2">And any new word becomes [UNK].</span></h2>
+  <div class="body" style="grid-template-columns:1.2fr 1fr"><div class="card col r" style="gap:12px" data-interactive>
+    <div class="lab">Text · type here (toy vocabulary of 30 words)</div>
+    <input id="s4in" type="text" maxlength="40" spellcheck="false" autocomplete="off" value="the model reads unfriendliness">
+    <div class="lab" style="margin-top:8px">Tokens and their IDs</div>
+    <div class="tgrid" id="s4grid" style="min-height:96px"></div>
+    <div class="lab" style="margin-top:4px">Vocabulary · 30 entries · used words in gold</div>
+    <div class="tkrow" id="s4voc"></div>
+    <div class="cap" style="margin-top:auto">Words <b id="s4w">4</b> · unknown <b id="s4u" style="color:#B93A3A">1</b></div>
+  </div>
+  <div class="col" style="gap:16px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Short sequences</h3><p>About one token per word.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Huge vocabulary</h3><p>run, runs, running and runner are four separate entries.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Unknown words</h3><p>Anything missing from the vocabulary becomes [UNK].</p></div></div><div data-step="4"><div class="callout">Keep common words whole. Split only the rare ones?</div></div></div></div>
+  <div class="foot r"><b>Whole words lose any word they have not seen.</b><span class="src">Toy vocabulary · computed live</span></div>
+</section>
+
+<section class="slide dark" data-id="subwords" data-title="The middle way · subwords" data-notes="Subword tokenization sits between the two. Characters never fail but are long. Whole words are short but fail on new words. Subwords keep common words whole and split rare words into known pieces. Press the arrow to reveal each row.">
+  <div class="top r"><span class="eyebrow">02 · The middle way</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Keep common words whole.<span class="l2">Split rare words into pieces.</span></h2>
+  <div class="body" style="grid-template-columns:1.1fr 1fr"><div class="card col r" style="gap:12px;justify-content:space-between"><div data-step="1"><div class="lab">Characters · <b id="s5cn" style="color:var(--goldD)"></b></div><div id="s5c"></div></div><div data-step="2"><div class="lab">Whole words · <b id="s5wn" style="color:var(--goldD)"></b></div><div id="s5w"></div></div><div data-step="3"><div class="lab">BPE subwords · <b id="s5bn" style="color:var(--goldD)"></b></div><div id="s5b"></div></div></div><div class="col" style="gap:16px">
+    <div class="card r" style="padding:10px 24px"><table class="cmp">
+      <tr><th></th><th>Characters</th><th>Words</th><th>Subwords</th></tr>
+      <tr><td>Vocabulary</td><td class="gd">Tiny</td><td class="bd">Huge</td><td class="md">You choose</td></tr>
+      <tr><td>Sequence</td><td class="bd">Long</td><td class="gd">Short</td><td class="md">In between</td></tr>
+      <tr><td>New words</td><td class="gd">Handled</td><td class="bd">[UNK]</td><td class="gd">Handled</td></tr>
+    </table></div><div data-step="4"><div class="callout">Which pieces? Byte pair encoding picks them from data.</div></div></div></div>
+  <div class="foot r"><b>Subwords: chosen vocab size, short sequences, no unknowns.</b><span class="src">Toy BPE from the next slides · computed live</span></div>
+</section>
+
+<section class="slide light" data-id="bpe" data-title="BPE, simply" data-notes="Byte pair encoding in one sentence: repeatedly merge the most frequent adjacent pair into a new token. The animation is running the first four merges on a four-word corpus. Use Pause and Step to go slowly. Watch the gold pair, then the new token appear.">
+  <div class="top r"><span class="eyebrow">03 · Byte pair encoding</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">BPE merges the most frequent pair.<span class="l2">Then it repeats until the vocab is full.</span></h2>
+  <div class="body" style="grid-template-columns:1.2fr 1fr"><div class="card col r" style="gap:10px" data-interactive>
+    <div class="lab">Corpus · each word with its count</div>
+    <div id="s6corpus"></div>
+    <div class="cap" id="s6cap" style="min-height:76px;margin-top:6px"></div>
+    <div class="btnrow" style="margin-top:auto"><button class="btn sm" id="s6pause" type="button">❚❚ Pause</button><button class="btn ghost sm" id="s6step" type="button">Step ▸</button></div>
+  </div>
+  <div class="col" style="gap:10px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Start</h3><p>Every character is its own token.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Count</h3><p>Count how often each adjacent pair occurs.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Merge</h3><p>Replace the top pair with one new token.</p></div></div><div class="card stmt" data-step="4"><span class="k">4</span><div><h3>Repeat</h3><p>Each merge adds one token. Stop at the target size.</p></div></div><div data-step="5"><div class="callout">Next: the full training run, merge by merge.</div></div></div></div>
+  <div class="foot r"><b>BPE = count pairs, merge the top pair, repeat.</b><span class="src">Sennrich et al., 2016 · toy corpus</span></div>
+</section>
+
+<section class="slide dark" data-id="train" data-title="BPE training, live" data-notes="The whole training run. Left: the corpus, with the winning pair in gold. Middle: pair counts. Right: the vocabulary being built. Press Next merge to step, or let it play. Ten merges shrink 79 symbols to 20. Ties go to the pair found first.">
+  <div class="top r"><span class="eyebrow">03 · BPE training, live</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Count pairs. Merge the top one. Repeat.<span class="l2">Ten merges shrink 79 symbols to 20.</span></h2>
+  <div class="body" style="grid-template-columns:1.2fr .95fr .85fr"><div class="card col r" style="gap:10px" data-interactive>
+    <div class="lab">Corpus · word × count</div>
+    <div id="s7corpus"></div>
+    <div style="margin-top:auto"><div class="lab">Corpus size · <b id="s7symlab" style="color:var(--goldD)">79</b> symbols</div><div style="height:22px;border-radius:6px;background:rgba(167,243,208,.14);margin:8px 0 14px;overflow:hidden"><div id="s7symbar" style="height:100%;width:100%;background:#A7F3D0;border-radius:6px;transition:width .6s var(--ease)"></div></div></div>
+    <div class="btnrow"><button class="btn sm" id="s7next" type="button">Next merge ▸</button><button class="btn ghost sm" id="s7reset" type="button">Reset</button></div>
+  </div>
+  <div class="card col r" style="gap:0"><div class="lab">Pair counts · top 6</div><div id="s7pairs" style="margin-top:8px"></div><div class="cap" id="s7says" style="margin-top:auto"></div></div>
+  <div class="card r">
+    <div class="vrow"><span>Merges</span><b id="s7k">0 / 10</b></div>
+    <div class="vrow"><span>Vocab size</span><b id="s7v">10</b></div>
+    <div class="vrow"><span>Symbols</span><b id="s7sym">79</b></div>
+    <div class="lab" style="margin:14px 0 4px">Learned merges</div>
+    <div id="s7vocab"></div>
+  </div></div>
+  <div class="foot r"><b>Each merge adds one token and removes symbols from the corpus.</b><span class="src">Computed live · ties go to the first pair found</span></div>
+</section>
+
+<section class="slide light" data-id="encode" data-title="Encoding new text" data-notes="Once training is done, encoding does not count anything. It replays the saved merges in the order they were learned. Type a word. Unseen words like lowest still become known pieces, because the pieces were learned from other words.">
+  <div class="top r"><span class="eyebrow">03 · Encoding new text</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Encoding replays the merges in order.<span class="l2">Unseen words still become known pieces.</span></h2>
+  <div class="body" style="grid-template-columns:1.2fr 1fr"><div class="card col r" style="gap:10px" data-interactive>
+    <div class="lab">Word · type here (letters a–z)</div>
+    <input id="s8in" type="text" maxlength="12" spellcheck="false" autocomplete="off" value="lowest">
+    <div id="s8rows" style="margin-top:8px"></div>
+  </div>
+  <div class="col" style="gap:16px">
+    <div class="card r"><div class="ros two"><div class="ro"><span class="k">Tokens</span><span class="v gold" id="s8out">2</span></div><div class="ro"><span class="k">IDs</span><span class="v pur" id="s8ids" style="font-size:36px;line-height:1.15">—</span></div></div></div><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Start</h3><p>Split the word into single characters.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Replay</h3><p>Apply each saved merge, in learned order.</p></div></div><div data-step="3"><div class="callout">Same text in, same tokens out. Always.</div></div></div></div>
+  <div class="foot r"><b>Encoding is a replay of saved merges, not a new count.</b><span class="src">Toy BPE · computed live</span></div>
+</section>
+
+<section class="slide dark" data-id="vocab" data-title="Vocabulary size" data-notes="Vocabulary size is simple arithmetic. Base tokens, plus one token per merge, plus special tokens. GPT-2: 256 bytes plus 50,000 merges plus one end-of-text token is 50,257. GPT-1: 478 base characters plus 40,000 merges is 40,478. Use the buttons, then drag the merge slider.">
+  <div class="top r"><span class="eyebrow">04 · Vocabulary size</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Vocab size = base tokens + merges.<span class="l2">You choose the number of merges.</span></h2>
+  <div class="body" style="grid-template-columns:1.15fr 1fr"><div class="card col r" style="gap:14px">
+    <div class="lab">Vocabulary size</div>
+    <div class="bigtot" id="s9tot" style="color:var(--goldD)">50,257</div>
+    <div class="eq" id="s9eq"></div>
+    <div class="seg" id="s9seg"></div>
+    <div class="ctl"><label>Merges</label><input id="s9rng" type="range" min="0" max="130000" step="1" value="50000"><output id="s9out">50,000</output></div>
+    <div class="btnrow"><button id="s9p1" class="btn sm" type="button">GPT-2</button><button id="s9p2" class="btn ghost sm" type="button">GPT-1</button><button id="s9p3" class="btn ghost sm" type="button">Toy from this deck</button></div>
+  </div>
+  <div class="col" style="gap:16px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Base tokens</h3><p>All 256 bytes, or every character in the text.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Merges</h3><p>Each merge adds exactly one token. GPT-2 used 50,000.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Special tokens</h3><p>Markers like &lt;|endoftext|&gt;. Added once, never merged.</p></div></div><div data-step="4"><div class="callout">You fix the vocabulary size before training starts.</div></div></div></div>
+  <div class="foot r"><b>Vocab size = base + merges + special tokens.</b><span class="src">Hugging Face tokenizer docs · computed live</span></div>
+</section>
+
+<section class="slide light" data-id="bytes" data-title="Bytes" data-notes="The toy tokenizer from slide two failed on unknown letters. Byte-level BPE avoids this. Computers store text as bytes, 1 to 4 per character in UTF-8. Starting from the 256 possible byte values means every string can be encoded. Type an emoji or non-English text.">
+  <div class="top r"><span class="eyebrow">05 · Bytes, no unknowns</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Start from 256 bytes, not characters.<span class="l2">So no text is ever unknown.</span></h2>
+  <div class="body" style="grid-template-columns:1.2fr 1fr"><div class="card col r" style="gap:12px" data-interactive>
+    <div class="lab">Text · type here</div>
+    <input id="s10in" type="text" maxlength="7" spellcheck="false" autocomplete="off" value="naïve 😀">
+    <div class="lab" style="margin-top:6px">UTF-8 bytes in hex</div>
+    <div class="tkrow" id="s10grid" style="gap:12px;align-content:flex-start;min-height:170px"></div>
+    <div class="ros" style="margin-top:auto">
+      <div class="ro"><span class="k">Characters</span><span class="v pur" id="s10c">7</span></div>
+      <div class="ro"><span class="k">Bytes</span><span class="v gold" id="s10b">11</span></div>
+      <div class="ro"><span class="k">Base vocab</span><span class="v ok">256</span></div>
+    </div>
+  </div>
+  <div class="col" style="gap:16px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Text is bytes</h3><p>UTF-8 stores each character as 1 to 4 bytes.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Only 256 values</h3><p>A byte is a number from 0 to 255.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Start from bytes</h3><p>BPE merges bytes, so any text can be encoded.</p></div></div><div data-step="4"><div class="callout">GPT-2 starts from exactly these 256 bytes.</div></div></div></div>
+  <div class="foot r"><b>Starting from bytes means no unknown token.</b><span class="src">Radford et al., 2019 · computed live with TextEncoder</span></div>
+</section>
+
+<section class="slide dark" data-id="chunks" data-title="Splitting before merging" data-notes="Before any merge, the text is cut into chunks by a pattern. This is the GPT-2 pattern. Words, numbers and punctuation become separate chunks, and a leading space stays with the word after it. BPE then runs inside each chunk, so a token never crosses a chunk edge. Other models use other patterns.">
+  <div class="top r"><span class="eyebrow">05 · Splitting before merging</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Text is split into chunks first.<span class="l2">Merges never cross a chunk edge.</span></h2>
+  <div class="body" style="grid-template-columns:1.2fr 1fr"><div class="card col r" style="gap:12px" data-interactive>
+    <div class="lab">Text · type here</div>
+    <input id="s11in" type="text" maxlength="40" spellcheck="false" autocomplete="off" value="Hello, world! It's 2024.">
+    <div class="lab" style="margin-top:6px">Chunks · ␣ marks a space</div>
+    <div id="s11box" style="display:flex;flex-wrap:wrap;min-height:150px"></div>
+    <div class="cap">Dashed boxes are chunks. BPE never merges across them.</div>
+    <div class="ros two" style="margin-top:auto"><div class="ro"><span class="k">Chunks</span><span class="v gold" id="s11n">8</span></div></div>
+  </div>
+  <div class="col" style="gap:16px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Chunks first</h3><p>A pattern cuts text into words, numbers and punctuation.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Space sticks</h3><p>A leading space belongs to the word after it.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Merge inside</h3><p>BPE runs inside each chunk only.</p></div></div><div data-step="4"><div class="callout">So “ world” and “world” are different tokens.</div></div></div></div>
+  <div class="foot r"><b>Chunking decides what BPE is allowed to merge.</b><span class="src">GPT-2 splitting pattern · computed live</span></div>
+</section>
+
+
+<section class="slide light" data-id="example" data-title="Worked example · full sentence" data-notes="One full example, start to finish. Press the arrow to move through the four stages. Stage 1: the sentence is split into 6 chunks. Stage 2: each chunk becomes UTF-8 bytes, 30 in total, and each byte is one starting token. Stage 3: the saved merges are replayed in order inside each chunk; watch newest and widest shrink to one token. Stage 4: each token is looked up to get its ID. Result: 30 bytes become 20 tokens.">
+  <div class="top r"><span class="eyebrow">05 · Worked example</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">One sentence, all the way to IDs.<span class="l2">Chunks → bytes → merges → token IDs.</span></h2>
+  <div class="body" style="grid-template-columns:1.3fr 1fr"><div class="card col r" data-interactive style="gap:10px">
+    <div class="cap">Text: <b>the newest tower is the widest</b> · ␣ = space</div>
+    <div class="pane" data-pane="1"><div class="lab"><b class="wn">1</b> Split into chunks</div><div class="tkrow" id="exChunks" style="margin-top:18px"></div></div>
+    <div class="pane" data-pane="2"><div class="lab"><b class="wn">2</b> UTF-8: each chunk becomes bytes</div><table class="trace t24 tight" id="exBytes" style="margin-top:8px"></table></div>
+    <div class="pane" data-pane="3"><div class="lab"><b class="wn">3</b> Replay the merges, in order · <span id="exWord">␣newest</span></div><div id="exTrace" style="margin-top:8px"></div></div>
+    <div class="pane" data-pane="4"><div class="lab"><b class="wn">4</b> Look up the token IDs</div><table class="trace t24 tight" id="exIds" style="margin-top:8px"></table></div>
+  </div>
+  <div class="col" style="gap:14px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Chunks</h3><p>Split the sentence into 6 chunks.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>UTF-8 bytes</h3><p>Each chunk becomes bytes: 30 in total.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Merges</h3><p>Replay the saved merges inside each chunk.</p></div></div><div class="card stmt" data-step="4"><span class="k">4</span><div><h3>Token IDs</h3><p>Look up each token: 30 bytes → 20 tokens.</p></div></div></div></div>
+  <div class="foot r"><b>UTF-8 comes before the merges; token IDs come last.</b><span class="src">Toy merges from this deck · computed live</span></div>
+</section>
+
+<section class="slide dark" data-id="ids" data-title="Byte values vs token IDs" data-notes="Two different numbers. A byte value is always 0 to 255. A token ID is a row number in the vocabulary. In byte-level BPE the 256 single bytes take IDs 0 to 255, so the first merged token gets 256, the next 257, and so on. GPT-2 goes up to 50,256. When encoding, UTF-8 happens first because merges work on bytes. When decoding, UTF-8 happens last, after all bytes are joined. Earlier slides used a 10-letter toy vocabulary, so their IDs were 0 to 19.">
+  <div class="top r"><span class="eyebrow">05 · Byte values vs token IDs</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Bytes stay 0–255. IDs keep growing.<span class="l2">UTF-8 comes first in, last out.</span></h2>
+  <div class="body" style="grid-template-columns:1fr 1.05fr"><div class="card r"><div class="lab">Byte-level vocabulary · ID → token</div><table class="trace t24 tight" id="idTbl" style="margin-top:6px"></table>
+    <div class="cap" style="margin-top:12px">GPT-2: 256 + 50,000 + 1 tokens → IDs 0 to <b>50,256</b>. Earlier toy slides used IDs 0–19.</div></div>
+  <div class="col" style="gap:16px">
+    <div class="flows" data-step="1">
+      <div class="flow"><div class="lab">Encoding · text → IDs</div><div class="fs">Text</div><div class="fa">↓</div><div class="fs">Split into chunks</div><div class="fa">↓</div><div class="fs u">UTF-8: chunks → bytes</div><div class="fa">↓</div><div class="fs">Apply merges to bytes</div><div class="fa">↓</div><div class="fs">Look up IDs</div></div>
+      <div class="flow" data-step="2"><div class="lab">Decoding · IDs → text</div><div class="fs">Token IDs</div><div class="fa">↓</div><div class="fs">Each ID → its bytes</div><div class="fa">↓</div><div class="fs">Join all the bytes</div><div class="fa">↓</div><div class="fs u">UTF-8: bytes → text</div><div class="fa">↓</div><div class="fs">Text</div></div>
+    </div><div data-step="3"><div class="callout">One token can hold part of a character. Text is correct once all bytes are joined.</div></div></div></div>
+  <div class="foot r"><b>Bytes are 0–255; token IDs run to vocabulary size − 1.</b><span class="src">Radford et al., 2019 · toy numbering computed live</span></div>
+</section>
+
+<section class="slide light" data-id="tradeoff1" data-title="Vocab trade-off · sequence length" data-notes="Now the trade-off. We trained real byte-level BPE tokenizers at different vocabulary sizes on about one megabyte of text and counted tokens on held-out text. Drag the slider. The first merges cut tokens a lot. Later merges cut very little.">
+  <div class="top r"><span class="eyebrow">06 · Vocabulary trade-off</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">More merges mean fewer tokens.<span class="l2">But each extra merge helps less.</span></h2>
+  <div class="body" style="grid-template-columns:1.1fr 1fr"><div class="card col r" style="gap:6px"><div class="lab">Tokens needed for 1,000 bytes of text</div><canvas id="s12cv" width="836" height="520"></canvas></div>
+  <div class="col" style="gap:14px">
+    <div class="card r"><div class="ctl"><label>Vocab</label><input id="s12rng" type="range" min="0" max="12" step="1" value="4"><output id="s12v">1,000</output></div></div>
+    <div class="card r"><div class="ros two"><div class="ro"><span class="k">Bytes / token</span><span class="v pur" id="s12b">2.25</span></div><div class="ro"><span class="k">Tokens / 1,000 B</span><span class="v gold" id="s12t">445</span></div></div></div><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>First merges help most</h3><p>259 → 1,000 cuts tokens by <b id="s12a"></b>.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Later merges help less</h3><p>8,000 → 16,000 saves only <b id="s12c"></b>.</p></div></div><div data-step="3"><div class="callout">Stop when a merge saves less than it costs.</div></div></div></div>
+  <div class="foot r"><b>Fewer tokens per text, with diminishing returns.</b><span class="src">Measured here · HF tokenizers · 1 MB Shakespeare, 0.1 MB held out</span></div>
+</section>
+
+<section class="slide dark" data-id="tradeoff2" data-title="Vocab trade-off · table cost" data-notes="The cost side. Every token in the vocabulary needs a row in the input embedding table and a row in the output table. Both hold V times d numbers. Use the presets: GPT-2 small, Llama 2, Llama 3. A bigger vocabulary also means rarer tokens that get few training updates.">
+  <div class="top r"><span class="eyebrow">06 · Vocabulary trade-off</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Every token costs a row in two tables.<span class="l2">A bigger vocab means a bigger model.</span></h2>
+  <div class="body" style="grid-template-columns:1.15fr 1fr"><div class="card col r" style="gap:14px">
+    <div class="ctl"><label>Vocab V</label><input id="s13rv" type="range" min="1000" max="260000" step="1000" value="50257"><output id="s13v">50,257</output></div>
+    <div class="ctl"><label>Width d</label><input id="s13rd" type="range" min="256" max="8192" step="256" value="768"><output id="s13d">768</output></div>
+    <div class="fx" id="s13f" style="font-size:40px"></div>
+    <div class="ros">
+      <div class="ro"><span class="k">Input table</span><span class="v gold" id="s13e">38.6 M</span></div>
+      <div class="ro"><span class="k">Output table</span><span class="v gold" id="s13o">38.6 M</span></div>
+      <div class="ro"><span class="k">Mult-adds / token</span><span class="v pur" id="s13m">38.6 M</span></div>
+    </div>
+    <div><div class="lab">Both tables · <b id="s13bt" style="color:var(--goldD)">77.2 M</b></div><div style="height:30px;border-radius:8px;background:rgba(167,243,208,.14);overflow:hidden;margin-top:10px"><div id="s13bar" style="height:100%;width:2%;background:#34D399;border-radius:8px;transition:width .5s var(--ease)"></div></div></div>
+    <div class="btnrow" style="margin-top:auto"><button id="s13p1" class="btn sm" type="button">GPT-2 small</button><button id="s13p2" class="btn ghost sm" type="button">Llama 2</button><button id="s13p3" class="btn ghost sm" type="button">Llama 3 8B</button></div>
+  </div>
+  <div class="col" style="gap:16px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Input table</h3><p>Each token ID selects one row: V rows of d numbers.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Output table</h3><p>At every step the model scores all V tokens.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Rare rows</h3><p>Tokens seen rarely get few updates and stay weak.</p></div></div><div data-step="4"><div class="callout">Cost grows with V × d. The benefit flattens.</div></div></div></div>
+  <div class="foot r"><b>Table size = V × d, for input and again for output.</b><span class="src">Computed live · sizes: GPT-2, Llama 2, Llama 3 model configs</span></div>
+</section>
+
+<section class="slide light" data-id="real" data-title="Real vocabulary sizes" data-notes="Real vocabularies, drawn to scale. They have grown from about 30 thousand to over 100 thousand. Llama 3 moved from 32,000 to 128,256 and reportedly needs about 15 percent fewer tokens for the same text. Common ranges: 30 to 50 thousand for English-only models, 100 to 200 thousand or more for multilingual ones.">
+  <div class="top r"><span class="eyebrow">07 · Real vocabularies</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Vocabularies grew from 30K to over 100K.<span class="l2">Bigger is not automatically better.</span></h2>
+  <div class="body" style="grid-template-columns:1.15fr 1fr"><div class="card r"><div class="lab">Vocabulary size · bars to scale</div><div id="s14bars" style="margin-top:8px"></div></div><div class="col" style="gap:16px"><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Newer is larger</h3><p>Llama 2 had 32,000 tokens. Llama 3 has 128,256.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Typical ranges</h3><p>30K–50K for English-only. 100K–200K+ for multilingual.</p></div></div><div class="card stmt" data-step="3"><span class="k">3</span><div><h3>Payoff</h3><p>Llama 3 reportedly needs about 15% fewer tokens.</p></div></div><div data-step="4"><div class="callout">Past a point, extra tokens cost more than they save.</div></div></div></div>
+  <div class="foot r"><b>Vocabulary size is a design choice, not a constant.</b><span class="src">HF docs · Meta Llama 3 · tiktoken · A. Karpathy</span></div>
+</section>
+
+<section class="slide dark" data-id="limits" data-title="Limits" data-notes="Tokens are not words or letters. This slide shows a measured example: a tokenizer trained on one megabyte of English, vocabulary 8,000. On English text it averages over three bytes per token. On German and code it drops to about two. On Japanese and Hindi it falls to one: every byte is its own token. Samples are small, so read the pattern, not the decimals.">
+  <div class="top r"><span class="eyebrow">08 · Limits</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Tokens are not words or letters.<span class="l2">That explains several odd behaviours.</span></h2>
+  <div class="body" style="grid-template-columns:1.1fr 1fr"><div class="card r"><div class="lab">Bytes per token · higher is better</div><div id="s15bars" style="margin-top:8px"></div><div class="cap" style="margin-top:14px">Tokenizer trained on 1 MB of English · vocab 8,000</div></div><div class="col" style="gap:14px"><div class="card issue" data-step="1"><span class="k">1</span><div><h3>Whole or split</h3><p>Common words are one token. Rare words split into pieces.</p></div></div><div class="card issue" data-step="2"><span class="k">2</span><div><h3>Spaces count</h3><p>“ world” and “world” are different tokens.</p></div></div><div class="card issue" data-step="3"><span class="k">3</span><div><h3>Training text decides</h3><p>Text unlike the training data splits into far more tokens.</p></div></div><div class="card issue" data-step="4"><span class="k">4</span><div><h3>Fixed after training</h3><p>Changing the vocabulary changes the input and output tables.</p></div></div></div></div>
+  <div class="foot r"><b>A tokenizer is shaped by its training text.</b><span class="src">Measured here · small samples (German 259 B, Japanese 207 B, Hindi 221 B)</span></div>
+</section>
+
+<section class="slide light" data-id="code" data-title="Using it in code" data-notes="In practice you rarely write BPE yourself. Block one loads OpenAI cl100k_base with tiktoken. Block two trains your own byte-level BPE with the Hugging Face tokenizers library. Vocab size 8,000 includes the special token. Press the arrow to highlight each block.">
+  <div class="top r"><span class="eyebrow">09 · Using it</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Use a ready tokenizer. Or train one.<span class="l2">Both take only a few lines.</span></h2>
+  <div class="body" style="grid-template-columns:1.32fr 1fr"><div class="code r" id="s16code"></div><div class="col" style="gap:14px"><div class="card ann" data-step="1"><span class="k">L1–5</span><p>Ready-made: tiktoken loads the cl100k_base vocabulary.</p></div><div class="card ann" data-step="2"><span class="k">L8–12</span><p>Setup: a BPE model with a byte-level splitter.</p></div><div class="card ann" data-step="3"><span class="k">L13–16</span><p>Train: target vocab 8,000 with one special token.</p></div><div class="card ann" data-step="4"><span class="k">L17–18</span><p>Fit on your text, then encode and inspect the tokens.</p></div></div></div>
+  <div class="foot r"><b>Libraries do the work; you choose the vocabulary size.</b><span class="src">tiktoken · Hugging Face tokenizers · verified run</span></div>
+</section>
+
+<section class="slide dark" data-id="recap" data-title="30-second recap" data-notes="In thirty seconds: tokens are text pieces with fixed IDs. BPE builds them by merging the most frequent pair. Vocabulary size is base plus merges plus special tokens, and you choose the merges. More merges give fewer tokens but larger tables.">
+  <div class="top r"><span class="eyebrow">Recap · 30 seconds</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Tokenization and BPE in 30 seconds.<span class="l2">Text → pieces → IDs, built by merging.</span></h2>
+  <div class="body" style="grid-template-columns:1fr 560px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:20px" class="r">
+      <div class="card sum"><span class="k">1</span><p><b>Tokens</b> are text pieces. Each has one fixed ID.</p></div>
+      <div class="card sum"><span class="k">2</span><p><b>BPE</b> starts from bytes and merges the most frequent pair, again and again.</p></div>
+      <div class="card sum"><span class="k">3</span><p><b>Vocab size</b> = 256 bytes + merges + special tokens. You pick the merges.</p></div>
+      <div class="card sum"><span class="k">4</span><p><b>Trade-off</b>: more merges give fewer tokens, but larger input and output tables.</p></div>
+    </div>
+    <div class="r"><div class="card" id="recapDemo"></div></div>
+  </div>
+  <div class="foot r"><b>Fewer tokens per text versus bigger tables: that is the vocab-size choice.</b><span class="src">Appendix next: code, maths, bytes</span></div>
+</section>
+<section class="slide light" data-id="a1" data-title="Appendix · BPE training code" data-notes="Use in Q&amp;A. The complete training loop in Python. Block one: merge joins every adjacent pair. Block two: count pairs weighted by word frequency. Block three: pick the top pair. Block four: save it and update every word. Verified: it returns the same ten merges as the live slide.">
+  <div class="top r"><span class="eyebrow">Appendix A1 · BPE training code</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">BPE training is a short loop.<span class="l2">Count, pick the top pair, merge.</span></h2>
+  <div class="body" style="grid-template-columns:1.32fr 1fr"><div class="code r" id="a1code"></div><div class="col" style="gap:14px"><div class="card ann" data-step="1"><span class="k">L1–8</span><p>merge: join every adjacent (a, b) into one symbol.</p></div><div class="card ann" data-step="2"><span class="k">L14–17</span><p>Count pairs, weighted by how often each word occurs.</p></div><div class="card ann" data-step="3"><span class="k">L18</span><p>Pick the most frequent pair. Ties go to the first found.</p></div><div class="card ann" data-step="4"><span class="k">L19–21</span><p>Save the merge, update every word, return the list.</p></div></div></div>
+  <div class="foot r"><b>Real libraries run the same loop with faster bookkeeping.</b><span class="src">Python · tested on the toy corpus</span></div>
+</section>
+
+<section class="slide dark" data-id="a2" data-title="Appendix · By hand" data-notes="The toy run as a table. Each press reveals three merges. Gold shows the pair count and the new token. The corpus column shows every word after the merge. The last row checks the totals: 79 symbols become 20, and the vocabulary grows from 10 to 20.">
+  <div class="top r"><span class="eyebrow">Appendix A2 · By hand</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Ten merges, one table.<span class="l2">Symbols fall from 79 to 20.</span></h2>
+  <div class="body" style="grid-template-columns:1fr"><div class="card r" style="padding:8px 22px"><table class="trace t24 tight l5" id="a2tbl"></table></div></div>
+  <div class="foot r"><b>Every merge removes symbols and adds one vocabulary entry.</b><span class="src">Same toy corpus as the main flow · computed live</span></div>
+</section>
+
+<section class="slide light" data-id="a3" data-title="Appendix · Bytes and GPT-2 symbols" data-notes="Two details. UTF-8 uses one to four bytes per character with the bit patterns in the table. GPT-2 then shows each byte as a visible symbol, so vocabulary files are readable. Printable ASCII stays as it is. Space becomes the symbol Ġ and newline becomes Ċ.">
+  <div class="top r"><span class="eyebrow">Appendix A3 · Bytes and GPT-2 symbols</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">UTF-8 turns characters into bytes.<span class="l2">GPT-2 shows each byte as a symbol.</span></h2>
+  <div class="body" style="grid-template-columns:1.1fr 1.2fr"><div class="card col r" style="gap:12px" data-interactive>
+    <div class="lab">Text · type here</div>
+    <input id="a3in" type="text" maxlength="8" spellcheck="false" autocomplete="off" value=" world">
+    <div class="lab" style="margin-top:6px">Hex byte → symbol → code point</div>
+    <div class="tgrid" id="a3grid" style="gap:6px 10px"></div>
+    <div class="cap" style="margin-top:auto">Bytes shown: <b id="a3n">0</b></div>
+  </div>
+  <div class="col" style="gap:14px">
+    <div class="card r" style="padding:10px 18px"><table class="trace t24">
+      <tr><th>Code points</th><th>Bytes</th><th>Bit pattern</th></tr>
+      <tr><td>U+0000–007F</td><td>1</td><td>0xxxxxxx</td></tr>
+      <tr><td>U+0080–07FF</td><td>2</td><td>110xxxxx 10xxxxxx</td></tr>
+      <tr><td>U+0800–FFFF</td><td>3</td><td>1110xxxx 10xxxxxx 10xxxxxx</td></tr>
+      <tr><td>U+10000–10FFFF</td><td>4</td><td>11110xxx 10xxxxxx 10xxxxxx 10xxxxxx</td></tr>
+    </table></div><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Printable stays</h3><p>Printable ASCII bytes map to themselves.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Others shift</h3><p>Space becomes Ġ. Newline becomes Ċ.</p></div></div><div data-step="3"><div class="callout">So vocab files show Ġworld for “ world”.</div></div></div></div>
+  <div class="foot r"><b>The symbol map exists for readability. The bytes are unchanged.</b><span class="src">Unicode UTF-8 · GPT-2 encoder.py · computed live</span></div>
+</section>
+
+<section class="slide dark" data-id="a4" data-title="Appendix · Other algorithms" data-notes="BPE is one of three common methods. WordPiece picks the merge that most improves the likelihood of the training data, and BERT uses it with 30,522 tokens. Unigram starts large and prunes, and T5 uses it with 32,000 tokens. SentencePiece is a toolkit that can run BPE or Unigram on raw text.">
+  <div class="top r"><span class="eyebrow">Appendix A4 · Other algorithms</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">BPE is one of three common methods.<span class="l2">They differ in how pieces are chosen.</span></h2>
+  <div class="body" style="grid-template-columns:repeat(3,1fr);grid-template-rows:1fr auto"><div class="card algo" data-step="1"><h3>BPE</h3><div class="how">Merge the most frequent pair.</div><p>Builds the vocabulary bottom-up, from small pieces to large ones.</p><div class="ex">e + s → es</div><div class="used">GPT-2, GPT-4, Llama 3</div></div><div class="card algo" data-step="2"><h3>WordPiece</h3><div class="how">Merge the pair that most raises training-data likelihood.</div><p>Marks word-internal pieces with a ## prefix.</p><div class="ex">he in hello · ##he in coherent</div><div class="used">BERT · 30,522 tokens</div></div><div class="card algo" data-step="3"><h3>Unigram</h3><div class="how">Start with a large vocabulary, then prune.</div><p>Removes the tokens whose loss least hurts the likelihood.</p><div class="ex">Keeps several splits, picks the likeliest</div><div class="used">T5 · 32,000 tokens</div></div><div data-step="4" style="grid-column:1/-1"><div class="callout">SentencePiece is a toolkit, not an algorithm. It reads raw text, writes spaces as ▁, and trains BPE or Unigram.</div></div></div>
+  <div class="foot r"><b>Same goal, different rule for choosing pieces.</b><span class="src">Hugging Face tokenizer summary · model docs</span></div>
+</section>
+
+<section class="slide light" data-id="a5" data-title="Appendix · Vocabulary maths" data-notes="The cost of a vocabulary in numbers. A table holds V times d numbers. GPT-2 small ties its input and output tables, so there is one of 38.6 million, about 31 percent of 124 million parameters. Llama 3 8B has two separate tables of 525.3 million, about 13 percent of a model of roughly 8 billion.">
+  <div class="top r"><span class="eyebrow">Appendix A5 · Vocabulary maths</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Vocabulary cost is V × d numbers.<span class="l2">Input and output tables each hold them.</span></h2>
+  <div class="body" style="grid-template-columns:1.1fr 1fr"><div class="card r" style="padding:10px 18px"><table class="trace t24" id="a5tbl"></table></div><div class="col" style="gap:10px"><div class="card r"><div class="math">table size <span class="g">=</span> V × d<br>Llama 3 8B <span class="g">=</span> 128,256 × 4,096<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="g">=</span> 525.3 M<br>output cost <span class="g">≈</span> V × d mult-adds / token</div></div><div class="card stmt" data-step="1"><span class="k">1</span><div><h3>Tied or untied</h3><p>GPT-2 shares one table. Llama 3 8B uses two.</p></div></div><div class="card stmt" data-step="2"><span class="k">2</span><div><h3>Share of model</h3><p>Two 525 M tables are about 13% of ≈ 8 B parameters.</p></div></div><div data-step="3"><div class="callout">Bigger models spread the same vocabulary cost wider.</div></div></div></div>
+  <div class="foot r"><b>Vocabulary cost is fixed by V × d, whatever the model does.</b><span class="src">Computed live · OpenAI GPT-2 · Meta Llama 3</span></div>
+</section>
+
+<section class="slide dark" data-id="a6" data-title="Appendix · Try it live" data-notes="Train a tiny BPE on your own text, right in the browser. Type any sentence, then drag the merge slider. Tokens fall as merges rise, until no pair repeats. Words are split on spaces first; the base vocabulary is the set of distinct characters.">
+  <div class="top r"><span class="eyebrow">Appendix A6 · Try it live</span><span class="right"><span class="brand">Tokenization &amp; BPE Explained</span><span class="num"></span></span></div>
+  <h2 class="r">Train a tiny BPE on your own text.<span class="l2">Move the slider. Watch tokens shrink.</span></h2>
+  <div class="body" style="grid-template-columns:1.45fr 1fr"><div class="card col r" style="gap:12px" data-interactive>
+    <div class="lab">Text · type here</div>
+    <input id="a6in" type="text" style="font-size:24px" maxlength="120" spellcheck="false" autocomplete="off" value="the cat sat on the mat and the dog sat on the log">
+    <div class="lab" style="margin-top:6px">Tokens after the merges</div>
+    <div id="a6out" style="min-height:130px"></div>
+    <div><div class="lab">Characters vs tokens</div>
+      <div class="hbar" style="grid-template-columns:140px 1fr 90px;padding:6px 0"><div class="nm" style="font-size:26px">chars</div><div class="tr"><i id="a6bc" style="width:100%"></i></div><div class="vl" id="a6bcv"></div></div>
+      <div class="hbar" style="grid-template-columns:140px 1fr 90px;padding:6px 0"><div class="nm" style="font-size:26px">tokens</div><div class="tr"><i class="g" id="a6bt" style="width:100%"></i></div><div class="vl" id="a6btv"></div></div></div>
+    <div class="ctl" style="margin-top:auto"><label>Merges</label><input id="a6rng" type="range" min="0" max="40" step="1" value="12"><output>0–40</output></div>
+  </div>
+  <div class="card r">
+    <div class="vrow"><span>Base tokens</span><b id="a6b">0</b></div>
+    <div class="vrow"><span>Merges</span><b id="a6k">0</b></div>
+    <div class="vrow"><span>Vocab size</span><b id="a6v">0</b></div>
+    <div class="vrow"><span>Tokens in text</span><b id="a6t">0</b></div>
+    <div class="vrow"><span>Chars per token</span><b id="a6r">0</b></div>
+    <div class="lab" style="margin:14px 0 4px">First merges</div>
+    <div id="a6merges"></div>
+  </div></div>
+  <div class="foot r"><b>More merges give fewer tokens, until no pair repeats.</b><span class="src">Runs in your browser · whitespace pre-split</span></div>
+</section>
+
+</div></div>
+
+<nav id="rail" aria-label="Slide navigation"><button id="prev" aria-label="Previous">←</button><div id="dots"></div><button id="next" aria-label="Next">→</button><span id="count"></span></nav>
+<button class="pill" id="hidebtn" type="button">Slides (H)</button>
+<button class="pill" id="fsbtn" type="button">Full screen (F)</button>
+<div id="panel" role="dialog" aria-label="Show or hide slides"><h4>Show / hide slides</h4><div id="panelList"></div></div>
+<div id="notes" aria-live="polite"><h4>Speaker notes (N)</h4><div id="notesBody"></div></div>
+
+<script>
+/* ================= HELPERS (reuse as-is) ================= */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const NS='http://www.w3.org/2000/svg',DEG=Math.PI/180,TAU=Math.PI*2;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C={p:'#0A8259',deep:'#161A20',deeper:'#0B0E12',mid:'#1E5E4A',mid2:'#34D399',lil:'#A7F3D0',lil2:'#6EE7B7',ink:'#111418',mut:'#5B6370',mut2:'#6B7380',hair:'#E2E6EA',gold:'#0A8259',goldD:'#34D399',red:'#D64545',red2:'#B83232',mint:'#9CE8C0',ok:'#2f8a5c'};
+const MONO='"JetBrains Mono", ui-monospace, monospace', ARCH='Archivo, system-ui, sans-serif';
+function S(tag,a,p){const e=document.createElementNS(NS,tag);if(a)for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function T(p,x,y,s,a){const t=S('text',Object.assign({x,y},a||{}),p);t.textContent=s;return t}
+function attr(e,o){for(const k in o)e.setAttribute(k,o[k])}
+function pt(r,a){return[r*Math.cos(a),-r*Math.sin(a)]}
+function arcD(r,a0,a1){let s=Math.min(a0,a1),e=Math.max(a0,a1);if(e-s<1e-4)return'';if(e-s>TAU-1e-3)e=s+TAU-1e-3;const[x0,y0]=pt(r,s),[x1,y1]=pt(r,e);return`M${x0} ${y0} A${r} ${r} 0 ${(e-s)>Math.PI?1:0} 0 ${x1} ${y1}`}
+function Arrow(p,o){const head=o.head||26,g=S('g',{},p),l=S('line',{stroke:o.color,'stroke-width':o.w||8,'stroke-linecap':'round'},g),h=S('polygon',{fill:o.color},g);
+  return{g,set(x0,y0,x1,y1){const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy);if(L<1){g.style.display='none';return}g.style.display='';const hd=Math.min(head,L*.6),ux=dx/L,uy=dy/L,bx=x1-ux*hd,by=y1-uy*hd;attr(l,{x1:x0,y1:y0,x2:bx+ux*2,y2:by+uy*2});const px=-uy*hd*.55,py=ux*hd*.55;h.setAttribute('points',`${x1},${y1} ${bx+px},${by+py} ${bx-px},${by-py}`)}}}
+function setP(r){r.style.setProperty('--p',(r.value-r.min)/(r.max-r.min)*100+'%')}
+document.addEventListener('input',e=>{if(e.target.type==='range')setP(e.target)});
+function rng(id,fn){const r=$('#'+id);setP(r);r.addEventListener('input',()=>fn(+r.value));return{el:r,set(v){r.value=v;setP(r)}}}
+function cv(id){const c=$('#'+id);const w=+c.getAttribute('width'),h=+c.getAttribute('height');c.width=w*2;c.height=h*2;c.style.width=w+'px';c.style.height=h+'px';const x=c.getContext('2d');x.setTransform(2,0,0,2,0,0);return{c,x,w,h}}
+const fmtInt=v=>Math.round(v).toLocaleString('en-US');
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2};
+/* H[data-id] = {enter(), leave(), tick(tSeconds, dt), onStep(n)}  · renders[] = redraw on font load / print */
+const H={},renders=[];
+
+
+/* ================= EXPLAINER HELPERS (reuse as-is) ================= */
+const fmtGB=gb=>gb>=1000?(gb/1000).toFixed(gb>=10000?0:1)+' TB':gb>=1?(gb>=100?Math.round(gb):gb.toFixed(1))+' GB':(gb*1000>=100?Math.round(gb*1000):(gb*1000).toFixed(1))+' MB';
+const fmtN=n=>n>=1024?(n/1024)+'K':String(n);
+function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+function lerp(a,b,t){return a+(b-a)*t}
+/* diagonal hatch pattern for "waste" / "range" fills */
+function hatch(x,color){const p=document.createElement('canvas');p.width=p.height=12;const g=p.getContext('2d');g.strokeStyle=color;g.lineWidth=3;g.beginPath();g.moveTo(-2,14);g.lineTo(14,-2);g.moveTo(-2,2);g.lineTo(2,-2);g.moveTo(10,14);g.lineTo(14,10);g.stroke();return x.createPattern(p,'repeat')}
+function rrect(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath()}
+/* auto-play until the user touches a control on the slide */
+function autoCtl(){return{user:false,touch(){this.user=true}}}
+/* code panel: lines are HTML strings; codeSteps maps build step → highlighted line numbers */
+function codePanel(id,lines){const el=$('#'+id);el.innerHTML=lines.map((l,i)=>`<div class="ln" data-n="${i+1}"><span>${l||' '}</span></div>`).join('');return el}
+function codeSteps(el,map){return s=>{el.classList.toggle('focus',s>0);$$('.ln',el).forEach((ln,i)=>ln.classList.toggle('hl',s>0&&(map[s]||[]).includes(i+1)))}}
+const tk={k:w=>`<span class="kw">${w}</span>`,f:w=>`<span class="fn">${w}</span>`,c:w=>`<span class="cm">${w}</span>`,n:w=>`<span class="nu">${w}</span>`,s:w=>`<span class="st">${w}</span>`};
+const padCm=(code,cm,col=31)=>{const vis=code.replace(/<[^>]+>/g,'').length;return code+' '.repeat(Math.max(2,col-vis))+tk.c(cm)};
+/* glass jar with a fill level (+ optional stacked "new" fill) */
+function jar(x,cx,top,bot,w,frac,col,label,val,dark,extra){const L=cx-w/2;
+  x.strokeStyle=dark?'rgba(167,243,208,.6)':C.hair;x.lineWidth=3;x.beginPath();x.moveTo(L,top);x.lineTo(L,bot-12);x.quadraticCurveTo(L,bot,L+12,bot);x.lineTo(L+w-12,bot);x.quadraticCurveTo(L+w,bot,L+w,bot-12);x.lineTo(L+w,top);x.stroke();
+  const h=Math.max(0,Math.min(1,frac))*(bot-top-6);x.fillStyle=col;rrect(x,L+6,bot-6-h,w-12,h,6);x.fill();
+  if(extra&&extra.h>0){x.fillStyle=extra.col;rrect(x,L+6,bot-6-h-extra.h*(bot-top-6),w-12,extra.h*(bot-top-6),6);x.fill()}
+  x.textAlign='center';x.textBaseline='middle';x.font=`700 24px ${MONO}`;x.fillStyle=dark?'#fff':C.ink;x.fillText(label,cx,top-22);
+  x.font=`800 30px ${ARCH}`;x.fillStyle=dark?C.goldD:C.p;x.fillText(val,cx,bot+30)}
+/* ambient miniature: a gold tile sweeps a grid, used cells fade (nothing stored); labels are options */
+function makeScan(svg,o){o=Object.assign({top:'B',left:'A',right:'Out',caption:'N × N · never stored'},o||{});
+  const n=8,c=48,g=6,x0=150,y0=150,span=n*c+(n-1)*g,cell=(i,j)=>[x0+j*(c+g),y0+i*(c+g)];
+  T(svg,110,118,o.top,{class:'t30b','text-anchor':'middle',fill:'#A7F3D0'});
+  const qs=[],ks=[],ofill=[],cells=[];
+  for(let k=0;k<n;k++){qs.push(S('rect',{x:86,y:y0+k*(c+g),width:c,height:c,rx:8,fill:'rgba(167,243,208,.16)',stroke:'rgba(167,243,208,.45)','stroke-width':2},svg));
+    ks.push(S('rect',{x:x0+k*(c+g),y:86,width:c,height:c,rx:8,fill:'rgba(167,243,208,.16)',stroke:'rgba(167,243,208,.45)','stroke-width':2},svg));
+    S('rect',{x:x0+span+24,y:y0+k*(c+g),width:c,height:c,rx:8,fill:'none',stroke:'rgba(156,232,192,.5)','stroke-width':2},svg);
+    ofill.push(S('rect',{x:x0+span+24,y:y0+k*(c+g)+c,width:c,height:0,rx:6,fill:'rgba(156,232,192,.75)'},svg))}
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){const[x,y]=cell(i,j);cells.push({r:S('rect',{x,y,width:c,height:c,rx:6,fill:'#A7F3D0',opacity:.06},svg),lit:-9})}
+  S('rect',{x:x0-8,y:y0-8,width:span+16,height:span+16,rx:12,fill:'none',stroke:'rgba(52,211,153,.55)','stroke-width':2,'stroke-dasharray':'8 9'},svg);
+  T(svg,110,y0+span+44,o.left,{class:'t30b','text-anchor':'middle',fill:'#A7F3D0'});T(svg,x0+span+48,y0+span+44,o.right,{class:'t30b','text-anchor':'middle',fill:'#9CE8C0'});
+  T(svg,x0+span/2,y0+span+44,o.caption,{class:'t24','text-anchor':'middle',fill:'#34D399'});
+  const cur=S('rect',{width:c,height:c,rx:6,fill:'#34D399'},svg);let tt=0,last=-1;
+  function draw(){const k=Math.floor(tt*3.2)%(n*n),i=Math.floor(k/n),j=k%n;if(k!==last){cells[i*n+j].lit=tt;last=k}
+    cells.forEach(q=>q.r.setAttribute('opacity',Math.max(.06,.55-(tt-q.lit)*.9).toFixed(3)));const[x,y]=cell(i,j);attr(cur,{x,y});
+    qs.forEach((r,q)=>attr(r,{stroke:q===i?'#34D399':'rgba(167,243,208,.45)','stroke-width':q===i?4:2}));ks.forEach((r,q)=>attr(r,{stroke:q===j?'#34D399':'rgba(167,243,208,.45)','stroke-width':q===j?4:2}));
+    ofill.forEach((r,q)=>{const h=q<i?c:q===i?c*(j+1)/n:0;attr(r,{y:y0+q*(c+g)+c-h,height:h})})}
+  if(RM)tt=(n*3+5)/3.2;draw();return{tick(dt){if(!RM){tt+=dt;draw()}}}}
+
+/* ================= SHARED: toy BPE used across the deck ================= */
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const vis=t=>t.replace(/ /g,'␣').replace(/\n/g,'↵');
+const tkHTML=(t,i,cls)=>`<span class="tk ${i%2?'b':'a'}${cls?' '+cls:''}">${esc(vis(t))}</span>`;
+function setChips(el,toks,fn){el.innerHTML=toks.map((t,i)=>tkHTML(t,i,fn?fn(t,i):'')).join('')}
+const fmtP=n=>n>=1e9?(n/1e9).toFixed(2)+' B':n>=1e6?(n/1e6).toFixed(1)+' M':fmtInt(n);
+const CORPUS=[['low',5],['lower',2],['newest',6],['widest',3]];
+function bpeTrain(words,n){
+  const seqs=words.map(([w,c])=>({w,s:[...w],c}));const steps=[],merges=[];
+  const snap=()=>seqs.map(q=>({w:q.w,s:q.s.slice(),c:q.c}));
+  for(let m=0;m<n;m++){
+    const cnt=new Map();
+    for(const q of seqs)for(let i=0;i<q.s.length-1;i++){const k=q.s[i]+'\u0001'+q.s[i+1];cnt.set(k,(cnt.get(k)||0)+q.c)}
+    const pairs=[...cnt].map(([k,v],idx)=>{const[a,b]=k.split('\u0001');return{a,b,n:v,idx}}).sort((x,y)=>y.n-x.n||x.idx-y.idx);
+    if(!pairs.length)break;
+    const best=pairs[0];steps.push({seqs:snap(),pairs,best});merges.push({a:best.a,b:best.b,n:best.n,t:best.a+best.b});
+    for(const q of seqs){const o=[];for(let i=0;i<q.s.length;i++){if(i<q.s.length-1&&q.s[i]===best.a&&q.s[i+1]===best.b){o.push(best.a+best.b);i++}else o.push(q.s[i])}q.s=o}
+  }
+  return{merges,steps,final:snap()};
+}
+const TOY=bpeTrain(CORPUS,10);
+const BASE=[...new Set(CORPUS.flatMap(([w])=>[...w]))].sort();
+const VOC=[...BASE,...TOY.merges.map(m=>m.t)];
+const VID=Object.fromEntries(VOC.map((t,i)=>[t,i]));
+function applyMerges(word,merges,upto){
+  let s=[...word];const out=[{k:0,s:s.slice(),m:null}];const n=Math.min(upto==null?merges.length:upto,merges.length);
+  for(let k=0;k<n;k++){const m=merges[k],o=[];let ch=false;
+    for(let i=0;i<s.length;i++){if(i<s.length-1&&s[i]===m.a&&s[i+1]===m.b){o.push(m.t);i++;ch=true}else o.push(s[i])}
+    s=o;if(ch)out.push({k:k+1,s:s.slice(),m})}
+  return{tokens:s,steps:out};
+}
+const encodeWord=(w,upto)=>applyMerges(w,TOY.merges,upto);
+const symCount=seqs=>seqs.reduce((a,q)=>a+q.s.length*q.c,0);
+function corpusRows(el,seqs,hl,newTok){
+  el.innerHTML=seqs.map(q=>{let html='';const s=q.s;
+    for(let i=0;i<s.length;i++){
+      if(hl&&i<s.length-1&&s[i]===hl.a&&s[i+1]===hl.b){html+=tkHTML(s[i],i,'hl')+tkHTML(s[i+1],i+1,'hl');i++;continue}
+      html+=tkHTML(s[i],i,newTok&&s[i]===newTok?'new':'')}
+    return `<div class="wrow"><div class="w">${esc(q.w)} <b>×${q.c}</b></div><div class="tkrow">${html}</div></div>`}).join('');
+}
+/* hero / recap demo: three words get merged step by step */
+function makeHeroDemo(root){
+  const words=['newest','lowest','widest'],N=TOY.merges.length,CYC=N+3;
+  root.innerHTML='<div class="lab">BPE merges · live</div><div>'+words.map(w=>`<div class="hd-row"><div class="hd-w">${w}${w==='lowest'?'<em>unseen word</em>':''}</div><div class="tkrow"></div></div>`).join('')+'</div><div class="hd-cap"></div>';
+  const rows=$$('.tkrow',root),cap=$('.hd-cap',root);let t=0,last=-1;
+  function render(k){let total=0;words.forEach((w,i)=>{const e=encodeWord(w,k);total+=e.tokens.length;setChips(rows[i],e.tokens,tok=>k>0&&tok===TOY.merges[k-1].t?'new':'')});
+    cap.innerHTML=`merges <b>${k}</b>/${N} · tokens <b>${total}</b>`+(k>0?`<br>last: <b>${esc(TOY.merges[k-1].a)} + ${esc(TOY.merges[k-1].b)}</b>`:'<br>start: one token per letter')}
+  return{reset(){t=0;last=-1;if(RM){render(N);last=N}},tick(dt){if(RM)return;t+=dt;const s=Math.floor(t/.85)%CYC,k=Math.min(s,N);if(k!==last){last=k;render(k)}}};
+}
+
+/* ---------- 1 · title ---------- */
+(function(){const d=makeHeroDemo($('#heroDemo'));H.title={enter(){d.reset()},tick(t,dt){d.tick(dt)}}})();
+
+/* ---------- 2 · what a token is ---------- */
+(function(){
+  const inp=$('#s2in'),grid=$('#s2grid'),au=autoCtl(),samples=['lowest newer','newest widest','wider lower'];let si=0,tm=0;
+  function render(){
+    const words=inp.value.toLowerCase().split(/\s+/).filter(Boolean);let html='';
+    words.forEach((w,wi)=>{encodeWord(w).tokens.forEach((t,ti)=>{const unk=VID[t]===undefined;
+      html+=`<div class="tcol${ti===0&&wi>0?' gap':''}"><span class="tk ${(wi+ti)%2?'b':'a'}${unk?' unk':''}">${unk?'?':esc(t)}</span><span class="tid${unk?' bad':''}">${unk?'UNK':VID[t]}</span></div>`})});
+    grid.innerHTML=html||'<span class="lab">type some letters</span>';
+    const used=new Set(words.flatMap(w=>encodeWord(w).tokens));
+    $('#s2voc').innerHTML=VOC.map((t,i)=>`<span class="vc sm${used.has(t)?' on':''}"><i>${i}</i>${esc(t)}</span>`).join('');
+  }
+  inp.addEventListener('input',()=>{au.touch();render()});
+  H.what={enter(){au.user=false;si=0;tm=0;inp.value=samples[0];render();$('#s2v').textContent=VOC.length},
+    tick(t,dt){if(RM||au.user)return;tm+=dt;if(tm>3.4){tm=0;si=(si+1)%samples.length;inp.value=samples[si];render()}}};
+})();
+
+/* ---------- 3 · characters ---------- */
+(function(){
+  const SENT='Tokenization turns text into numbers.',el=$('#s3chips');let N=36,shown=0,tm=0;
+  function upd(){$('#s3tok').textContent=fmtInt(N);$('#s3pairs').textContent=fmtInt(N*N);$('#s3out').textContent=fmtInt(N)}
+  const rg=rng('s3rng',v=>{N=v;upd()});
+  const G=cv('s3cv');
+  function drawGrid(){const {x,w,h}=G,cs=w/36;x.clearRect(0,0,w,h);x.strokeStyle='rgba(167,243,208,.45)';x.lineWidth=2;x.strokeRect(1,1,w-2,h-2);const n=shown;
+    if(n>0){x.fillStyle='rgba(167,243,208,.26)';x.fillRect(0,0,n*cs,n*cs);x.strokeStyle='rgba(167,243,208,.35)';x.lineWidth=1;for(let i=0;i<=n;i++){x.beginPath();x.moveTo(i*cs,0);x.lineTo(i*cs,n*cs);x.stroke();x.beginPath();x.moveTo(0,i*cs);x.lineTo(n*cs,i*cs);x.stroke()}
+      x.fillStyle='#34D399';for(let i=0;i<n;i++)x.fillRect(i*cs,i*cs,cs,cs)}}
+  renders.push(drawGrid);
+  function draw(){el.innerHTML=[...SENT].map((c,i)=>i<shown?tkHTML(c,i,'sm'):'').join('');$('#s3n').textContent=shown;$('#s3sp').textContent=fmtInt(shown*shown);drawGrid()}
+  H.chars={enter(){shown=RM?SENT.length:0;tm=0;N=36;rg.set(36);upd();draw()},
+    tick(t,dt){if(RM)return;tm+=dt;const s=Math.floor(tm*9);if(s<=SENT.length+18){const v=Math.min(SENT.length,s);if(v!==shown){shown=v;draw()}}else{tm=0;shown=0;draw()}}};
+})();
+
+/* ---------- 4 · words ---------- */
+(function(){
+  const KNOWN=['the','a','model','reads','numbers','not','letters','new','text','words','and','is','of','to','in','low','lower','newest','widest','friendly','happy','run','runs','running','cat','dog','big','small','token','tokens'];
+  const K=new Map(KNOWN.map((w,i)=>[w,i])),inp=$('#s4in'),grid=$('#s4grid'),au=autoCtl(),samples=['the model reads unfriendliness','a newest tokenizer runs','the cat runs and the dog sleeps'];let si=0,tm=0;
+  function render(){
+    const words=inp.value.toLowerCase().split(/\s+/).filter(Boolean);let html='',unk=0;
+    words.forEach((w,i)=>{const id=K.get(w);if(id===undefined)unk++;
+      html+=`<div class="tcol${i>0?' gap':''}"><span class="tk ${i%2?'b':'a'}${id===undefined?' unk':''}">${id===undefined?'[UNK]':esc(w)}</span><span class="tid${id===undefined?' bad':''}">${id===undefined?'lost: '+esc(w.length>9?w.slice(0,8)+'…':w):id}</span></div>`});
+    grid.innerHTML=html||'<span class="lab">type some words</span>';
+    $('#s4w').textContent=words.length;$('#s4u').textContent=unk;$('#s4u').style.color=unk?'#B93A3A':'#23855A';
+    const usedW=new Set(words);$('#s4voc').innerHTML=KNOWN.map((w,i)=>`<span class="vc sm${usedW.has(w)?' on':''}"><i>${i}</i>${esc(w)}</span>`).join('');
+  }
+  inp.addEventListener('input',()=>{au.touch();render()});
+  H.words={enter(){au.user=false;si=0;tm=0;inp.value=samples[0];render()},
+    tick(t,dt){if(RM||au.user)return;tm+=dt;if(tm>3.6){tm=0;si=(si+1)%samples.length;inp.value=samples[si];render()}}};
+})();
+
+/* ---------- 5 · subwords ---------- */
+(function(){
+  const words=['newest','lowest'],WK=new Set(CORPUS.map(c=>c[0]));
+  function block(kind){let n=0,unk=0;
+    const html=words.map(w=>{let toks;if(kind==='c')toks=[...w];else if(kind==='w')toks=[w];else toks=encodeWord(w).tokens;
+      const bad=kind==='w'&&!WK.has(w);n+=bad?1:toks.length;if(bad)unk++;
+      return `<div class="wrow"><div class="w">${w}</div><div class="tkrow">${bad?'<span class="tk unk">[UNK]</span>':toks.map((t,i)=>tkHTML(t,i)).join('')}</div></div>`}).join('');
+    return{html,n,unk}}
+  ['c','w','b'].forEach(k=>{const b=block(k);$('#s5'+k).innerHTML=b.html;$('#s5'+k+'n').textContent=b.n+' tokens'+(b.unk?' · '+b.unk+' unknown':'')});
+  H.subwords={};
+})();
+
+/* ---------- 6 · BPE simply (auto-playing, pause / step) ---------- */
+(function(){
+  const el=$('#s6corpus'),cap=$('#s6cap'),P=[];let ph=0,tp=0,paused=false;
+  for(let k=0;k<4;k++){P.push({k,kind:'b',d:2.0});P.push({k,kind:'a',d:1.7})}
+  function render(){const p=P[ph],st=TOY.steps[p.k];
+    if(p.kind==='b'){corpusRows(el,st.seqs,{a:st.best.a,b:st.best.b});cap.innerHTML=`Merge <b>${p.k+1}</b> · most frequent pair <b>${esc(st.best.a)} + ${esc(st.best.b)}</b> · seen <b>${st.best.n}</b> times`}
+    else{const nx=p.k+1<TOY.steps.length?TOY.steps[p.k+1].seqs:TOY.final;corpusRows(el,nx,null,st.best.a+st.best.b);cap.innerHTML=`Replace it with one new token <b>${esc(st.best.a+st.best.b)}</b> · vocabulary grows by 1`}}
+  $('#s6pause').addEventListener('click',()=>{paused=!paused;$('#s6pause').textContent=paused?'▶ Play':'❚❚ Pause'});
+  $('#s6step').addEventListener('click',()=>{paused=true;$('#s6pause').textContent='▶ Play';ph=(ph+1)%P.length;tp=0;render()});
+  H.bpe={enter(){ph=0;tp=0;paused=false;$('#s6pause').textContent='❚❚ Pause';render()},
+    tick(t,dt){if(RM||paused)return;tp+=dt;if(tp>=P[ph].d){tp=0;ph=(ph+1)%P.length;render()}}};
+})();
+
+/* ---------- 7 · BPE training, live ---------- */
+(function(){
+  const corp=$('#s7corpus'),pairs=$('#s7pairs'),vlist=$('#s7vocab'),N=TOY.merges.length;let k=0,au=autoCtl(),tm=0;
+  function render(){
+    const seqs=k<N?TOY.steps[k].seqs:TOY.final,best=k<N?TOY.steps[k].best:null;
+    corpusRows(corp,seqs,best?{a:best.a,b:best.b}:null,k>0?TOY.merges[k-1].t:null);
+    if(k<N){const P=TOY.steps[k].pairs.slice(0,6),mx=P[0].n;
+      pairs.innerHTML=P.map((p,i)=>`<div class="prow${i===0?' best':''}"><div class="pn">${esc(p.a)} + ${esc(p.b)}</div><div class="pb"><i style="width:${p.n/mx*100}%"></i></div><div class="pc">${p.n}</div></div>`).join('')}
+    else pairs.innerHTML='<p style="padding-top:8px">Target reached: 10 merges done. Training stops.</p>';
+    const list=TOY.merges.slice(0,k).map((m,i)=>({i:i+1,m})),show=list.slice(-6);
+    vlist.innerHTML=(list.length>6?`<div class="vrow dimr"><span>… ${list.length-6} earlier</span></div>`:'')+show.map(x=>`<div class="vrow${x.i===k?' last':''}"><span>#${x.i} ${esc(x.m.a)} + ${esc(x.m.b)}</span><b>${esc(x.m.t)}</b></div>`).join('')||'<div class="vrow dimr"><span>no merges yet</span></div>';
+    const sy=symCount(seqs);$('#s7symlab').textContent=sy;$('#s7symbar').style.width=(sy/79*100)+'%';
+    $('#s7says').innerHTML=best?`Top pair <b>${esc(best.a)} + ${esc(best.b)}</b> seen <b>${best.n}</b> times → one new token <b>${esc(best.a+best.b)}</b>`:'All merges done. The corpus is now 20 symbols.';
+    $('#s7k').textContent=k+' / '+N;$('#s7v').textContent=BASE.length+k;$('#s7sym').textContent=symCount(seqs);
+  }
+  const nextK=()=>{k=k<N?k+1:0;render()};
+  $('#s7next').addEventListener('click',()=>{au.touch();nextK()});
+  $('#s7reset').addEventListener('click',()=>{au.touch();k=0;render()});
+  H.train={enter(){au.user=false;k=0;tm=0;render()},
+    tick(t,dt){if(RM||au.user)return;tm+=dt;if(tm>(k===N?3:1.7)){tm=0;nextK()}}};
+})();
+
+/* ---------- 8 · encoding new text ---------- */
+(function(){
+  const inp=$('#s8in'),rows=$('#s8rows'),au=autoCtl(),samples=['lowest','newest','wider'];let si=0,shown=0,tm=0,n=0;
+  function build(){const w=inp.value.toLowerCase().replace(/[^a-z]/g,'').slice(0,12),e=encodeWord(w);n=e.steps.length;
+    rows.innerHTML=e.steps.map((s,i)=>`<div class="erow"><div class="en">${i===0?'start':'#'+s.k+' '+esc(s.m.a)+' + '+esc(s.m.b)}</div><div class="tkrow">${s.s.map((t,j)=>tkHTML(t,j,i>0&&t===s.m.t?'new':'')).join('')}</div></div>`).join('');
+    $('#s8out').textContent=e.tokens.length;$('#s8ids').textContent=e.tokens.map(t=>VID[t]===undefined?'UNK':VID[t]).join(' · ')||'—';
+    $$('.erow',rows).forEach((r,i)=>r.classList.toggle('on',i<shown))}
+  inp.addEventListener('input',()=>{au.touch();shown=99;build()});
+  H.encode={enter(){au.user=false;si=0;tm=0;inp.value=samples[0];shown=RM?99:1;build()},
+    tick(t,dt){if(RM)return;if(au.user)return;tm+=dt;if(tm>.8){tm=0;if(shown<n)shown++;else if(shown>=n+3){si=(si+1)%samples.length;inp.value=samples[si];shown=1}else shown++;build()}}};
+})();
+
+/* ---------- 9 · vocabulary size ---------- */
+(function(){
+  let base=256,merges=50000,spec=1;const seg=$('#s9seg'),au=autoCtl();
+  const rg=rng('s9rng',v=>{merges=v;au.touch();render()});
+  function render(){const tot=base+merges+spec;
+    $('#s9tot').textContent=fmtInt(tot);
+    $('#s9eq').innerHTML=`<span class="chip"><i style="--c:#A7F3D0"></i><b>${fmtInt(base)}</b> base</span><span class="op">+</span><span class="chip"><i style="--c:#34D399"></i><b>${fmtInt(merges)}</b> merges</span><span class="op">+</span><span class="chip"><i style="--c:#8DE8B9"></i><b>${spec}</b> special</span>`;
+    seg.innerHTML=`<i style="flex-grow:${base};background:#A7F3D0"></i><i style="flex-grow:${merges};background:#34D399"></i><i style="flex-grow:${Math.max(spec,0)*0.0001+(spec?0.0001:0)};background:#8DE8B9"></i>`;
+    $('#s9out').textContent=fmtInt(merges)}
+  function preset(b,m,s){base=b;merges=m;spec=s;rg.set(m);render()}
+  $('#s9p1').addEventListener('click',()=>{au.touch();preset(256,50000,1)});
+  $('#s9p2').addEventListener('click',()=>{au.touch();preset(478,40000,0)});
+  $('#s9p3').addEventListener('click',()=>{au.touch();preset(10,10,0)});
+  H.vocab={enter(){au.user=false;preset(256,50000,1)}};
+})();
+
+/* ---------- 10 · bytes ---------- */
+(function(){
+  const inp=$('#s10in'),grid=$('#s10grid'),au=autoCtl(),samples=['naïve 😀','日本語','hello'];let si=0,tm=0;
+  function render(){const chars=[...inp.value].slice(0,7);let html='',nb=0;
+    chars.forEach(ch=>{const b=[...new TextEncoder().encode(ch)];nb+=b.length;
+      html+=`<div class="bcol"><div class="bch">${esc(ch===' '?'␣':ch)}</div><div class="bhex">${b.map(x=>x.toString(16).toUpperCase().padStart(2,'0')).join(' ')}</div><div class="bn">${b.length} byte${b.length>1?'s':''}</div></div>`});
+    grid.innerHTML=html;$('#s10c').textContent=chars.length;$('#s10b').textContent=nb}
+  inp.addEventListener('input',()=>{au.touch();render()});
+  H.bytes={enter(){au.user=false;si=0;tm=0;inp.value=samples[0];render()},
+    tick(t,dt){if(RM||au.user)return;tm+=dt;if(tm>3.4){tm=0;si=(si+1)%samples.length;inp.value=samples[si];render()}}};
+})();
+
+/* ---------- 11 · chunks (pre-tokenization) ---------- */
+(function(){
+  const RX=/'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+  const inp=$('#s11in'),box=$('#s11box'),au=autoCtl(),samples=['Hello, world! It\'s 2024.','a dog, a cat.','don\'t split\u00a0this'];let si=0,tm=0;
+  function render(){const ch=inp.value.match(RX)||[];const kind=c=>/^'/.test(c)?'suffix':/^\s+$/.test(c)?'space':/^ ?\p{L}/u.test(c)?(c[0]===' '?'␣ + word':'word'):/^ ?\p{N}/u.test(c)?(c[0]===' '?'␣ + number':'number'):'punct';
+    box.innerHTML=ch.map((c,i)=>`<span class="chunk">${tkHTML(c,i)}<span class="tid">${kind(c)}</span></span>`).join('');$('#s11n').textContent=ch.length}
+  inp.addEventListener('input',()=>{au.touch();render()});
+  H.chunks={enter(){au.user=false;si=0;tm=0;inp.value=samples[0];render()},
+    tick(t,dt){if(RM||au.user)return;tm+=dt;if(tm>3.8){tm=0;si=(si+1)%2;inp.value=samples[si];render()}}};
+})();
+
+/* ---------- 12 · trade-off 1: measured tokens vs vocab size ---------- */
+(function(){
+  const V=[259,300,400,600,1000,1500,2000,3000,4000,6000,8000,12000,16000],BPT=[1.037,1.374,1.712,1.992,2.246,2.431,2.549,2.775,2.894,3.079,3.18,3.265,3.308];
+  const TPK=BPT.map(b=>1000/b);let idx=4,prog=0;const {x,w,h}=cv('s12cv');
+  const L=96,R=30,Tp=26,B=86,lo=Math.log(259),hi=Math.log(16000),yMin=250,yMax=1000;
+  const X=v=>L+(Math.log(v)-lo)/(hi-lo)*(w-L-R),Y=t=>Tp+(1-(t-yMin)/(yMax-yMin))*(h-Tp-B);
+  function draw(){
+    x.clearRect(0,0,w,h);x.font=`500 24px ${MONO}`;x.textBaseline='middle';
+    for(const t of [300,500,700,900]){x.strokeStyle=C.hair;x.lineWidth=1.5;x.beginPath();x.moveTo(L,Y(t));x.lineTo(w-R,Y(t));x.stroke();x.fillStyle=C.mut2;x.textAlign='right';x.fillText(t,L-12,Y(t))}
+    x.textAlign='center';for(const v of [500,1000,2000,4000,8000,16000]){x.fillStyle=C.mut2;x.fillText(v>=1000?v/1000+'K':v,X(v),h-B+26)}
+    x.fillStyle=C.mut;x.fillText('vocabulary size (log scale)',(L+w-R)/2,h-12);
+    x.save();x.translate(26,(Tp+h-B)/2);x.rotate(-Math.PI/2);x.fillText('tokens per 1,000 bytes',0,0);x.restore();
+    const n=Math.max(1,Math.floor(prog*(V.length-1))+1);
+    x.strokeStyle=C.p;x.lineWidth=5;x.lineJoin='round';x.beginPath();
+    for(let i=0;i<n;i++){const px=X(V[i]),py=Y(TPK[i]);i?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();
+    for(let i=0;i<n;i++){x.fillStyle=C.p;x.beginPath();x.arc(X(V[i]),Y(TPK[i]),7,0,TAU);x.fill()}
+    if(idx<n){const px=X(V[idx]),py=Y(TPK[idx]);x.setLineDash([8,8]);x.strokeStyle=C.gold;x.lineWidth=2.5;x.beginPath();x.moveTo(px,Tp);x.lineTo(px,h-B);x.stroke();x.setLineDash([]);
+      x.fillStyle=C.gold;x.beginPath();x.arc(px,py,12,0,TAU);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(px,py,4.5,0,TAU);x.fill()}
+  }
+  function upd(){$('#s12v').textContent=fmtInt(V[idx]);$('#s12b').textContent=BPT[idx].toFixed(2);$('#s12t').textContent=Math.round(TPK[idx]);draw()}
+  const rg=rng('s12rng',v=>{idx=v;upd()});
+  const pct=(a,b)=>Math.round((1-TPK[b]/TPK[a])*100);
+  $('#s12a').textContent=pct(0,4)+'%';$('#s12c').textContent=pct(10,12)+'%';
+  renders.push(draw);
+  H.tradeoff1={enter(){prog=RM?1:0;idx=4;rg.set(4);upd()},tick(t,dt){if(prog<1){prog=Math.min(1,prog+dt/1.4);draw()}}};
+})();
+
+/* ---------- 13 · trade-off 2: table cost ---------- */
+(function(){
+  let V=50257,d=768;const au=autoCtl();
+  function upd(){const e=V*d;$('#s13f').textContent=fmtInt(V)+' × '+fmtInt(d)+' = '+fmtP(e);$('#s13v').textContent=fmtInt(V);$('#s13d').textContent=fmtInt(d);
+    $('#s13e').textContent=fmtP(e);$('#s13o').textContent=fmtP(e);$('#s13m').textContent=fmtP(e);
+    $('#s13bar').style.width=Math.min(100,e*2/4.4e9*100)+'%';$('#s13bt').textContent=fmtP(e*2)}
+  const rv=rng('s13rv',v=>{V=v;au.touch();upd()}),rd=rng('s13rd',v=>{d=v;au.touch();upd()});
+  function pre(v,dd){V=v;d=dd;rv.set(v);rd.set(dd);upd()}
+  $('#s13p1').addEventListener('click',()=>{au.touch();pre(50257,768)});
+  $('#s13p2').addEventListener('click',()=>{au.touch();pre(32000,4096)});
+  $('#s13p3').addEventListener('click',()=>{au.touch();pre(128256,4096)});
+  H.tradeoff2={enter(){au.user=false;pre(50257,768)},tick(t,dt){if(RM||au.user)return;const c=Math.floor(t/3.5)%3;if(c!==this._c){this._c=c;const p=[[50257,768],[32000,4096],[128256,4096]][c];pre(p[0],p[1])}}};
+})();
+
+/* ---------- 14 · real vocabularies ---------- */
+(function(){
+  const D=[['BERT','WordPiece',30522,'30,522'],['Llama 2','SentencePiece BPE',32000,'32,000'],['GPT-1','BPE',40478,'40,478'],['GPT-2','byte-level BPE',50257,'50,257'],['GPT-4','byte-level BPE (cl100k)',100256,'≈100K'],['Llama 3','byte-level BPE',128256,'128,256']];
+  $('#s14bars').innerHTML=D.map(r=>`<div class="hbar"><div class="nm">${r[0]}<small>${r[1]}</small></div><div class="tr"><i class="${r[0]==='Llama 3'?'g':''}" data-w="${r[2]/128256*100}"></i></div><div class="vl">${r[3]}</div></div>`).join('');
+  const bars=$$('#s14bars i');
+  H.real={enter(){bars.forEach(b=>{b.style.transition='none';b.style.width='0'});void $('#s14bars').offsetWidth;bars.forEach((b,i)=>{b.style.transition='';setTimeout(()=>{b.style.width=b.dataset.w+'%'},RM?0:200+i*120)})}};
+})();
+
+/* ---------- 15 · limits ---------- */
+(function(){
+  const D=[['English (held-out)',3.18,''],['English docs',2.19,''],['Python code',2.04,''],['German',2.11,''],['Japanese',1.00,'r'],['Hindi',1.00,'r']];
+  $('#s15bars').innerHTML=D.map(r=>`<div class="hbar" style="grid-template-columns:290px 1fr 110px"><div class="nm">${r[0]}</div><div class="tr"><i class="${r[2]}" data-w="${r[1]/3.5*100}"></i></div><div class="vl">${r[1].toFixed(2)}</div></div>`).join('');
+  const bars=$$('#s15bars i');
+  H.limits={enter(){bars.forEach(b=>{b.style.transition='none';b.style.width='0'});void $('#s15bars').offsetWidth;bars.forEach((b,i)=>{b.style.transition='';setTimeout(()=>{b.style.width=b.dataset.w+'%'},RM?0:200+i*110)})}};
+})();
+
+/* ---------- 16 · code ---------- */
+(function(){
+  const k=tk.k,f=tk.f,c=tk.c,s=tk.s,n=tk.n;
+  const lines=[c('# 1 · use a ready-made tokenizer'),k('import')+' tiktoken','enc = tiktoken.'+f('get_encoding')+'('+s('"cl100k_base"')+')','ids = enc.'+f('encode')+'('+s('"tokenization"')+')',f('print')+'(len(ids), enc.'+f('decode')+'(ids))','',
+    c('# 2 · train your own byte-level BPE'),k('from')+' tokenizers '+k('import')+' Tokenizer, models, trainers',k('from')+' tokenizers '+k('import')+' pre_tokenizers','tok = '+f('Tokenizer')+'(models.'+f('BPE')+'())','tok.pre_tokenizer = pre_tokenizers.'+f('ByteLevel')+'(','    add_prefix_space='+k('False')+')','trainer = trainers.'+f('BpeTrainer')+'(','    vocab_size='+n('8000')+',','    special_tokens=['+s('"<|endoftext|>"')+'],','    initial_alphabet=pre_tokenizers.ByteLevel.alphabet())','tok.'+f('train')+'(['+s('"corpus.txt"')+'], trainer)',f('print')+'(tok.'+f('encode')+'('+s('"tokenization"')+').tokens)'];
+  const el=codePanel('s16code',lines);const cs=codeSteps(el,{1:[1,2,3,4,5],2:[8,9,10,11,12],3:[13,14,15,16],4:[17,18]});
+  H.code={onStep(st){cs(st)}};
+})();
+
+/* ---------- 17 · recap ---------- */
+(function(){const d=makeHeroDemo($('#recapDemo'));H.recap={enter(){d.reset()},tick(t,dt){d.tick(dt)}}})();
+
+/* ================= APPENDIX ================= */
+/* A1 · algorithm code */
+(function(){
+  const k=tk.k,f=tk.f,c=tk.c,n=tk.n;
+  const lines=[k('def')+' '+f('merge')+'(syms, pair):','    out = []','    '+k('for')+' s '+k('in')+' syms:','        '+k('if')+' out '+k('and')+' (out[-1], s) == pair:','            out[-1] += s','        '+k('else')+':','            out.'+f('append')+'(s)','    '+k('return')+' out','',
+    k('def')+' '+f('train_bpe')+'(words, n_merges):','    seqs = {w: '+f('list')+'(w) '+k('for')+' w '+k('in')+' words}','    merges = []','    '+k('for')+' _ '+k('in')+' '+f('range')+'(n_merges):','        pairs = {}','        '+k('for')+' w, syms '+k('in')+' seqs.'+f('items')+'():','            '+k('for')+' a, b '+k('in')+' '+f('zip')+'(syms, syms['+n('1')+':]):','                pairs[a, b] = pairs.'+f('get')+'((a, b), '+n('0')+') + words[w]','        best = '+f('max')+'(pairs, key=pairs.get)','        merges.'+f('append')+'(best)','        seqs = {w: '+f('merge')+'(s, best) '+k('for')+' w, s '+k('in')+' seqs.'+f('items')+'()}','    '+k('return')+' merges'];
+  const el=codePanel('a1code',lines);el.style.lineHeight='1.28';
+  const cs=codeSteps(el,{1:[1,2,3,4,5,6,7,8],2:[14,15,16,17],3:[18],4:[19,20,21]});
+  H.a1={onStep(st){cs(st)}};
+})();
+
+/* A2 · by hand */
+(function(){
+  const N=TOY.merges.length,rows=[];
+  const seg=seqs=>seqs.map(q=>q.s.join('·')).join('   ');
+  rows.push(`<tr><td>0</td><td class="dim">—</td><td class="dim">—</td><td class="dim">—</td><td class="sgm">${seg(TOY.steps[0].seqs)}</td><td>${symCount(TOY.steps[0].seqs)}</td><td>${BASE.length}</td></tr>`);
+  TOY.merges.forEach((m,i)=>{const after=i+1<N?TOY.steps[i+1].seqs:TOY.final;
+    rows.push(`<tr data-step="${Math.floor(i/3)+1}"><td>${i+1}</td><td>${esc(m.a)} + ${esc(m.b)}</td><td class="hlc">${m.n}</td><td class="hlc">${esc(m.t)}</td><td class="sgm">${seg(after)}</td><td>${symCount(after)}</td><td>${BASE.length+i+1}</td></tr>`)});
+  rows.push(`<tr class="ex" data-step="4"><td>check</td><td colspan="3">79 symbols → 20 symbols · 10 + 10 = 20 tokens</td><td class="sgm">low · low e r · newest · widest</td><td>20 ✓</td><td>20 ✓</td></tr>`);
+  $('#a2tbl').innerHTML='<tr><th>#</th><th>Best pair</th><th>Count</th><th>New token</th><th>Corpus after the merge</th><th>Symbols</th><th>Vocab</th></tr>'+rows.join('');
+  H.a2={};
+})();
+
+/* A3 · bytes and the GPT-2 byte→symbol map */
+(function(){
+  function b2u(){const bs=[];for(let i=33;i<=126;i++)bs.push(i);for(let i=161;i<=172;i++)bs.push(i);for(let i=174;i<=255;i++)bs.push(i);
+    const cs=bs.slice();let n=0;for(let b=0;b<256;b++){if(!bs.includes(b)){bs.push(b);cs.push(256+n);n++}}const m={};bs.forEach((b,i)=>m[b]=String.fromCharCode(cs[i]));return m}
+  const MAP=b2u(),inp=$('#a3in'),grid=$('#a3grid'),au=autoCtl(),samples=[' world\n','é 😀','a b'];let si=0,tm=0;
+  function render(){const bytes=[...new TextEncoder().encode(inp.value)].slice(0,12);
+    grid.innerHTML=bytes.map((b,i)=>`<div class="tcol"><span class="tid" style="color:var(--muted2)">${b.toString(16).toUpperCase().padStart(2,'0')}</span><span class="tk ${i%2?'b':'a'}">${esc(MAP[b])}</span><span class="tid">U+${MAP[b].charCodeAt(0).toString(16).toUpperCase().padStart(4,'0')}</span></div>`).join('');
+    $('#a3n').textContent=bytes.length}
+  inp.addEventListener('input',()=>{au.touch();render()});
+  H.a3={enter(){au.user=false;si=0;tm=0;inp.value=samples[0];render()},
+    tick(t,dt){if(RM||au.user)return;tm+=dt;if(tm>3.8){tm=0;si=(si+1)%samples.length;inp.value=samples[si];render()}}};
+})();
+H.a4={};
+
+/* A5 · vocabulary maths */
+(function(){
+  const M=[['GPT-2 small',50257,768,1,124e6,'124 M'],['Llama 2 7B',32000,4096,2,6.74e9,'≈ 6.7 B'],['Llama 3 8B',128256,4096,2,8.0e9,'≈ 8 B']];
+  $('#a5tbl').innerHTML='<tr><th>Model</th><th>V</th><th>d</th><th>V × d</th><th>Tables</th><th>Total</th><th>Share</th></tr>'+M.map(m=>{const e=m[1]*m[2],sh=e*m[3]/m[4]*100;
+    return `<tr><td>${m[0]}</td><td>${fmtInt(m[1])}</td><td>${fmtInt(m[2])}</td><td class="hlc">${fmtP(e)}</td><td>${m[3]}</td><td>${m[5]}</td><td class="hlc">${Math.round(sh)}%</td></tr>`}).join('');
+  H.a5={};
+})();
+
+/* A6 · try it live */
+(function(){
+  const inp=$('#a6in'),out=$('#a6out'),ml=$('#a6merges'),au=autoCtl();let k=12,MAXM=40;
+  function pack(text){const words=text.toLowerCase().split(/\s+/).filter(Boolean),cnt=new Map();words.forEach(w=>cnt.set(w,(cnt.get(w)||0)+1));return{words,list:[...cnt]}}
+  function render(){
+    const P=pack(inp.value.slice(0,260)),T=bpeTrain(P.list,MAXM),base=new Set(P.list.flatMap(([w])=>[...w])).size;
+    const kk=Math.min(k,T.merges.length);let toks=[],chars=0;
+    P.words.forEach((w,wi)=>{chars+=[...w].length;const e=applyMerges(w,T.merges,kk).tokens;toks.push(e)});
+    const total=toks.reduce((a,t)=>a+t.length,0);
+    out.innerHTML=toks.slice(0,22).map((t,wi)=>t.map((s,i)=>`<span class="tk sm ${(wi+i)%2?'b':'a'}">${esc(s)}</span>`).join('')+'<span style="display:inline-block;width:16px"></span>').join('');
+    $('#a6bc').style.width='100%';$('#a6bt').style.width=(chars?total/chars*100:0)+'%';$('#a6bcv').textContent=chars;$('#a6btv').textContent=total;
+    $('#a6b').textContent=base;$('#a6k').textContent=kk;$('#a6v').textContent=base+kk;$('#a6t').textContent=total;$('#a6r').textContent=total?(chars/total).toFixed(2):'—';
+    ml.innerHTML=T.merges.slice(0,Math.min(kk,5)).map((m,i)=>`<div class="vrow${i===kk-1?' last':''}"><span>#${i+1} ${esc(m.a)} + ${esc(m.b)}</span><b>${esc(m.t)}</b></div>`).join('')||'<div class="vrow dimr"><span>no merges yet</span></div>';
+  }
+  rng('a6rng',v=>{k=v;au.touch();render()});
+  inp.addEventListener('input',()=>{au.touch();render()});
+  H.a6={enter(){au.user=false;render()}};
+})();
+
+/* ---------- worked example (byte-level, toy merges) ---------- */
+const MT=TOY.merges.map(m=>m.t);
+const byteId=t=>t.length===1?t.charCodeAt(0):256+MT.indexOf(t);
+(function(){
+  const TEXT='the newest tower is the widest',RX=/ ?\p{L}+/gu,CH=TEXT.match(RX);
+  const hex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).toUpperCase().padStart(2,'0')).join(' ');
+  $('#exChunks').innerHTML=CH.map((c,i)=>tkHTML(c,i)).join('');
+  $('#exBytes').innerHTML='<tr><th>Chunk</th><th>Bytes (hex)</th><th>Count</th></tr>'+CH.map(c=>`<tr><td>${esc(vis(c))}</td><td>${hex(c)}</td><td>${new TextEncoder().encode(c).length}</td></tr>`).join('');
+  let nb=0,nt=0;
+  $('#exIds').innerHTML='<tr><th>Chunk</th><th>Tokens</th><th>IDs</th></tr>'+CH.map(c=>{nb+=new TextEncoder().encode(c).length;const t=applyMerges(c,TOY.merges).tokens;nt+=t.length;return `<tr><td>${esc(vis(c))}</td><td>${t.map(x=>esc(vis(x))).join(' ')}</td><td class="hlc">${t.map(byteId).join(', ')}</td></tr>`}).join('');
+  $('#exIds').insertAdjacentHTML('beforeend',`<tr class="ex"><td>total</td><td>${nt} tokens</td><td>from ${nb} bytes</td></tr>`);
+  const words=[' newest',' widest'],tr=$('#exTrace');let wi=0,shown=1,tm=0;
+  function draw(){const e=applyMerges(words[wi],TOY.merges);$('#exWord').textContent=vis(words[wi]);
+    tr.innerHTML=e.steps.slice(0,shown).map((s,i)=>`<div class="erow on"><div class="en">${i===0?'start':'#'+s.k+' '+esc(s.m.a)+' + '+esc(s.m.b)}</div><div class="tkrow">${s.s.map((t,j)=>tkHTML(t,j,'sm'+(i>0&&t===s.m.t?' new':''))).join('')}</div></div>`).join('');return e.steps.length}
+  const panes=$$('[data-id="example"] .pane');const showPane=st=>panes.forEach(p=>p.classList.toggle('on',+p.dataset.pane===Math.max(1,Math.min(4,st))));
+  H.example={onStep(st){showPane(st)},enter(){wi=0;shown=RM?99:1;tm=0;draw();showPane(0)},tick(t,dt){if(RM)return;tm+=dt;if(tm>1){tm=0;const n=draw();if(shown<n)shown++;else if(shown<n+2)shown++;else{wi=(wi+1)%2;shown=1}draw()}}};
+})();
+/* ---------- byte values vs token IDs ---------- */
+(function(){
+  const hex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).toUpperCase().padStart(2,'0')).join(' ');
+  const rows=[['0 – 255','single bytes','one byte each']];
+  [0,1,2,3,6,9].forEach(i=>rows.push([256+i,MT[i],hex(MT[i])]));
+  $('#idTbl').innerHTML='<tr><th>ID</th><th>Token</th><th>Bytes inside</th></tr>'+rows.map((r,i)=>`<tr${i>0?' class="nw"':''}><td class="hlc">${r[0]}</td><td>${esc(r[1])}</td><td>${r[2]}</td></tr>`).join('');
+  H.ids={};
+})();
+
+/* ================= DECK ENGINE (reuse as-is) ================= */
+const stage=$('#stage'),vp=$('#viewport'),slides=$$('.slide'),Nn=slides.length;
+let cur=0,started=false,scale=1;
+const maxSteps=slides.map(s=>Math.max(0,...$$('[data-step]',s).map(e=>+e.dataset.step)));
+const stepState=slides.map(()=>0);
+const KEY='hidden:'+location.pathname+document.title;let hidden=new Set();try{hidden=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
+function visible(){return slides.map((s,i)=>i).filter(i=>!hidden.has(i))}
+function renumber(){const v=visible();slides.forEach((s,i)=>{s.classList.toggle('hidden-slide',hidden.has(i));const k=v.indexOf(i);$$('.num',s).forEach(n=>n.textContent=k<0?'—':String(k+1).padStart(2,'0')+' / '+String(v.length).padStart(2,'0'))})}
+const dots=$('#dots');slides.forEach((s,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Go to slide '+(i+1));b.addEventListener('click',()=>go(i,false));dots.appendChild(b)});
+function layout(){const w=vp.clientWidth,h=vp.clientHeight;scale=Math.min(w/1920,h/1080);stage.style.transform=`translate(${(w-1920*scale)/2}px,${(h-1080*scale)/2}px) scale(${scale})`}
+function instant(els,fn){els.forEach(e=>e.style.transition='none');fn();void stage.offsetWidth;els.forEach(e=>e.style.transition='')}
+function rise(sl){const items=$$('.r',sl);instant(items,()=>items.forEach(e=>{e.classList.remove('in');e.style.transitionDelay='0ms'}));items.forEach((e,k)=>{e.style.transitionDelay=(140+k*95)+'ms';e.classList.add('in')})}
+function applySteps(i,reset){const sl=slides[i],els=$$('[data-step]',sl),st=stepState[i];const f=()=>els.forEach(e=>e.classList.toggle('on',+e.dataset.step<=st));reset?instant(els,f):f();H[sl.dataset.id]?.onStep?.(st)}
+function morph(from,to){$$('[data-morph]',from).forEach(o=>{const n=$(`[data-morph="${o.dataset.morph}"]`,to);if(!n)return;const a=o.getBoundingClientRect(),b=n.getBoundingClientRect();if(!a.width||!b.width)return;
+  n.style.transformOrigin='0 0';n.animate([{transform:`translate(${(a.left-b.left)/scale}px,${(a.top-b.top)/scale}px) scale(${a.width/b.width},${a.height/b.height})`},{transform:'none'}],{duration:900,easing:'cubic-bezier(.2,.8,.2,1)'})})}
+function go(i,back){if(i<0||i>=Nn||(started&&i===cur))return;const from=slides[cur],to=slides[i];
+  if(started&&!RM)morph(from,to);
+  if(started){from.classList.remove('active');H[from.dataset.id]?.leave?.()}
+  stepState[i]=back?maxSteps[i]:0;H[to.dataset.id]?.enter?.();applySteps(i,!back);
+  to.classList.add('active');rise(to);cur=i;started=true;updateRail();showNotes();try{history.replaceState(null,'','#'+(i+1))}catch(e){}}
+function neighbour(d){const v=visible();if(!v.length)return -1;if(d>0)return v.find(i=>i>cur)??-1;const b=v.filter(i=>i<cur);return b.length?b[b.length-1]:-1}
+function next(){if(stepState[cur]<maxSteps[cur]){stepState[cur]++;applySteps(cur,false);updateRail()}else{const n=neighbour(1);if(n>=0)go(n,false)}}
+function prev(){if(stepState[cur]>0){stepState[cur]--;applySteps(cur,false);updateRail()}else{const n=neighbour(-1);if(n>=0)go(n,true)}}
+function updateRail(){$$('#dots button').forEach((b,i)=>{b.classList.toggle('cur',i===cur);b.classList.toggle('hid',hidden.has(i))});const v=visible(),k=v.indexOf(cur),ms=maxSteps[cur];$('#count').textContent=`${k<0?'—':k+1} / ${v.length}`+(ms?` · step ${stepState[cur]}/${ms}`:'')}
+/* show / hide slides panel (H) */
+const panel=$('#panel'),plist=$('#panelList');
+function buildPanel(){plist.innerHTML='';slides.forEach((s,i)=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.checked=!hidden.has(i);c.addEventListener('change',()=>{c.checked?hidden.delete(i):hidden.add(i);if(visible().length===0){hidden.delete(i);c.checked=true}try{localStorage.setItem(KEY,JSON.stringify([...hidden]))}catch(e){}renumber();updateRail()});l.appendChild(c);l.append(`${String(i+1).padStart(2,'0')} · ${s.dataset.title||s.querySelector('h2,h1')?.firstChild?.textContent||'Slide'}`);plist.appendChild(l)})}
+function togglePanel(){buildPanel();panel.classList.toggle('open')}
+const notesEl=$('#notes');function showNotes(){if(!notesEl.classList.contains('open'))return;const n=slides[cur].dataset.notes;$('#notesBody').textContent=n||'No notes for this slide. Add data-notes="…" to the <section>.'}
+$('#hidebtn').addEventListener('click',togglePanel);
+$('#next').addEventListener('click',next);$('#prev').addEventListener('click',prev);
+document.addEventListener('keydown',e=>{const tg=e.target.tagName;if(e.metaKey||e.ctrlKey||e.altKey)return;if(tg==='TEXTAREA'||(tg==='INPUT'&&e.target.type==='text')){if(e.key==='Escape')e.target.blur();return}
+  if(tg==='INPUT'&&/Arrow|Page|Home|End/.test(e.key))return;
+  if((tg==='BUTTON'||tg==='INPUT')&&(e.key===' '||e.key==='Enter'))return;
+  if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){const v=visible();if(v.length)go(v[0],false)}else if(e.key==='End'){const v=visible();if(v.length)go(v[v.length-1],true)}
+  else if(e.key==='f'||e.key==='F')toggleFS();else if(e.key==='h'||e.key==='H')togglePanel();else if(e.key==='n'||e.key==='N'){notesEl.classList.toggle('open');showNotes()}
+  else if(e.key==='r'||e.key==='R'){const v=visible();if(v.length)go(v[0],false)}
+  else if(/^[0-9]$/.test(e.key)){const v=visible(),k=e.key==='0'?9:+e.key-1;if(k<v.length)go(v[k],false)}
+  else if(e.key==='Escape'){panel.classList.remove('open');notesEl.classList.remove('open')}});
+document.addEventListener('pointerup',e=>{const t=e.target;if(t.matches&&t.matches('input[type=range],button'))setTimeout(()=>t.blur(),0)});
+let tx0=null,ty0=0;stage.addEventListener('touchstart',e=>{if(e.target.closest('input,button')){tx0=null;return}tx0=e.touches[0].clientX;ty0=e.touches[0].clientY},{passive:true});
+stage.addEventListener('touchend',e=>{if(tx0==null)return;const dx=e.changedTouches[0].clientX-tx0,dy=e.changedTouches[0].clientY-ty0;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.3)(dx<0?next:prev)();
+  else if(Math.abs(dx)<10&&Math.abs(dy)<10&&!e.target.closest('a,input,button,label,[data-interactive]')){const r=stage.getBoundingClientRect();(tx0<r.left+r.width/2?prev:next)()}
+  tx0=null});
+/* full screen pill: auto-hides after 2s idle in full screen; rail hidden in full screen / F11 */
+const fsb=$('#fsbtn');let idleT=null;
+function toggleFS(){const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const r=el.requestFullscreen||el.webkitRequestFullscreen;if(r){const pr=r.call(el);if(pr&&pr.catch)pr.catch(()=>{})}}}
+fsb.addEventListener('click',toggleFS);
+function fsState(){const api=!!(document.fullscreenElement||document.webkitFullscreenElement),f11=Math.abs(innerHeight-screen.height)<3&&Math.abs(innerWidth-screen.width)<3;document.body.classList.toggle('fs',api||f11);fsb.textContent=api?'Exit full screen (F)':'Full screen (F)';poke();layout()}
+function poke(){document.body.classList.remove('idle');clearTimeout(idleT);if(document.body.classList.contains('fs')&&!panel.classList.contains('open'))idleT=setTimeout(()=>document.body.classList.add('idle'),2000)}
+document.addEventListener('fullscreenchange',fsState);document.addEventListener('webkitfullscreenchange',fsState);
+addEventListener('mousemove',poke);addEventListener('resize',fsState);
+/* animation loop: only the active slide ticks */
+let lastT=performance.now();
+function loop(t){const dt=Math.max(0,Math.min(.05,(t-lastT)/1000));lastT=t;const h=H[slides[cur].dataset.id];if(h&&h.tick)h.tick(t/1000,dt);requestAnimationFrame(loop)}
+addEventListener('beforeprint',()=>{slides.forEach((s,i)=>{stepState[i]=maxSteps[i];$$('[data-step]',s).forEach(e=>e.classList.add('on'));H[s.dataset.id]?.onStep?.(maxSteps[i])});renders.forEach(f=>f())});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>renders.forEach(f=>f()));
+renumber();fsState();
+const h0=parseInt((location.hash||'').slice(1),10);
+go(h0>=1&&h0<=Nn&&!hidden.has(h0-1)?h0-1:(visible()[0]??0),false);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
