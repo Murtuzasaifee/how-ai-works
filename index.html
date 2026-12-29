@@ -1,0 +1,157 @@
+<!doctype html>
+<!-- Generated into index.html by scripts/build.py. Edit site/template.html, not index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topic Explainers: visual guides to how AI works</title>
+<meta name="description" content="Visual, step-by-step explainers on AI and language models, by Murtuza Saifee.">
+<meta property="og:title" content="Topic Explainers">
+<meta property="og:description" content="Hard AI ideas, one picture at a time.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://murtuzasaifee.github.io/topic_explainers/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2306231F'/%3E%3Cpath d='M7 7h8v8H7zM17 17h8v8h-8z' fill='%23D9F26B'/%3E%3Cpath d='M17 7h8v8h-8zM7 17h8v8H7z' fill='%2314806E'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<style>
+:root{--bg:#F4F8F6;--surface:#fff;--ink:#10241F;--muted:#4C5F59;--line:#C9DDD5;--accent:#0E5A4E;--deep:#06231F;--teal:#14806E;--mint:#A9E5D4;--lime:#D9F26B;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#03110F;--surface:#0A211D;--ink:#E4F4EE;--muted:#9DB8B0;--line:#1C3D36;--accent:#D9F26B;--deep:#082C26;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#03110F;--surface:#0A211D;--ink:#E4F4EE;--muted:#9DB8B0;--line:#1C3D36;--accent:#D9F26B;--deep:#082C26;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+ul{list-style:none}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+header{background:var(--deep);color:#fff;padding:22px 0 72px}
+header :focus-visible{outline-color:var(--lime)}
+nav{white-space:nowrap;display:flex;justify-content:space-between;align-items:center;gap:16px}
+nav strong{font-stretch:118%;font-weight:750}
+nav div{display:flex;align-items:center;gap:18px}
+nav button{font:inherit;font-size:.9rem;color:#fff;background:none;border:1px solid rgba(169,229,212,.4);border-radius:99px;padding:5px 14px;cursor:pointer}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:center;margin-top:72px}
+h1{font-size:clamp(2.4rem,6.2vw,4.6rem);line-height:1.02;font-stretch:122%;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+.hero p{margin-top:24px;max-width:46ch;color:#C5DDD6;font-size:1.15rem}
+.assembly{width:100%;max-width:400px;justify-self:end}
+.assembly rect{fill:var(--c);transform-box:fill-box;transform-origin:center;animation:settle 1.3s cubic-bezier(.2,.8,.2,1) var(--d) both}
+@keyframes settle{from{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+main{padding:56px 0 88px}
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:32px}
+h2{font-size:1.7rem;font-stretch:115%;font-weight:750}
+#search{font:inherit;width:min(340px,100%);padding:10px 18px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:99px}
+#filters{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+#filters button{font:inherit;font-size:.92rem;padding:6px 15px;cursor:pointer;color:var(--ink);background:none;border:1px solid var(--line);border-radius:99px}
+#filters button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:28px}
+.card{position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:18px;transition:border-color .2s,transform .2s}
+.card[hidden]{display:none}
+.card:hover{border-color:var(--teal);transform:translateY(-3px)}
+.card:focus-within{outline:3px solid var(--teal);outline-offset:3px}
+.cover{display:block;width:100%;height:170px;background:#06231F}
+.cover rect{fill:rgba(169,229,212,.09)}
+.cover .a{fill:#14806E}.cover .b{fill:#A9E5D4}.cover .c{fill:#D9F26B}
+.body{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:14px;padding:26px 28px}
+h3{font-size:1.55rem;line-height:1.2;font-stretch:112%;font-weight:750}
+h3 a{text-decoration:none}
+h3 a::after{content:"";position:absolute;inset:0}
+h3 a:focus-visible{outline:none}
+.body p{color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tags li{font-size:.84rem;font-weight:550;color:var(--accent);border:1px solid var(--line);border-radius:6px;padding:2px 9px}
+time{margin-top:auto;font-size:.86rem;color:var(--muted)}
+#empty{padding:48px 0;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:.93rem}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+@media (max-width:760px){.hero{grid-template-columns:1fr;margin-top:48px}.assembly{justify-self:start;max-width:280px}header{padding-bottom:48px}}
+@media (prefers-reduced-motion:reduce){.assembly rect{animation:none}.card{transition:none}.card:hover{transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav aria-label="Site">
+      <strong>Topic Explainers</strong>
+      <div>
+        <a href="https://github.com/Murtuzasaifee/topic_explainers">GitHub</a>
+        <button type="button" id="theme">Switch theme</button>
+      </div>
+    </nav>
+    <div class="hero">
+      <div>
+        <h1>Hard AI ideas, one picture at a time.</h1>
+        <p>Step-by-step visual guides to how language models work. Read at your own pace, or press play.</p>
+      </div>
+      <svg class="assembly" viewBox="0 0 320 260" aria-hidden="true"></svg>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="bar">
+    <h2>2 explainers</h2>
+    <input type="search" id="search" placeholder="Search explainers" aria-label="Search explainers">
+    <div id="filters" role="group" aria-label="Filter by topic"><button type="button" data-tag="GPU memory" aria-pressed="false">GPU memory</button><button type="button" data-tag="Language models" aria-pressed="false">Language models</button><button type="button" data-tag="LLM inference" aria-pressed="false">LLM inference</button><button type="button" data-tag="Tokenization" aria-pressed="false">Tokenization</button></div>
+  </div>
+  <ul id="cards">
+<li class="card" data-search="kv cache · deep dive how language models avoid repeating work: what the kv cache stores, how much gpu memory it takes, and how serving systems manage it. llm inference gpu memory" data-tags="LLM inference|GPU memory"><svg class="cover" viewBox="-12 -12 340 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="0" y="0" width="16" height="16" rx="3"/><rect x="20" y="0" width="16" height="16" rx="3"/><rect x="40" y="0" width="16" height="16" rx="3"/><rect class="a" x="60" y="0" width="16" height="16" rx="3"/><rect x="80" y="0" width="16" height="16" rx="3"/><rect x="100" y="0" width="16" height="16" rx="3"/><rect class="a" x="120" y="0" width="16" height="16" rx="3"/><rect x="140" y="0" width="16" height="16" rx="3"/><rect class="a" x="160" y="0" width="16" height="16" rx="3"/><rect class="a" x="180" y="0" width="16" height="16" rx="3"/><rect x="200" y="0" width="16" height="16" rx="3"/><rect class="a" x="220" y="0" width="16" height="16" rx="3"/><rect class="b" x="240" y="0" width="16" height="16" rx="3"/><rect class="a" x="260" y="0" width="16" height="16" rx="3"/><rect x="280" y="0" width="16" height="16" rx="3"/><rect class="c" x="300" y="0" width="16" height="16" rx="3"/><rect x="0" y="20" width="16" height="16" rx="3"/><rect x="20" y="20" width="16" height="16" rx="3"/><rect x="40" y="20" width="16" height="16" rx="3"/><rect x="60" y="20" width="16" height="16" rx="3"/><rect x="80" y="20" width="16" height="16" rx="3"/><rect x="100" y="20" width="16" height="16" rx="3"/><rect class="c" x="120" y="20" width="16" height="16" rx="3"/><rect x="140" y="20" width="16" height="16" rx="3"/><rect class="b" x="160" y="20" width="16" height="16" rx="3"/><rect x="180" y="20" width="16" height="16" rx="3"/><rect class="a" x="200" y="20" width="16" height="16" rx="3"/><rect x="220" y="20" width="16" height="16" rx="3"/><rect class="a" x="240" y="20" width="16" height="16" rx="3"/><rect x="260" y="20" width="16" height="16" rx="3"/><rect class="b" x="280" y="20" width="16" height="16" rx="3"/><rect class="a" x="300" y="20" width="16" height="16" rx="3"/><rect x="0" y="40" width="16" height="16" rx="3"/><rect x="20" y="40" width="16" height="16" rx="3"/><rect x="40" y="40" width="16" height="16" rx="3"/><rect x="60" y="40" width="16" height="16" rx="3"/><rect x="80" y="40" width="16" height="16" rx="3"/><rect x="100" y="40" width="16" height="16" rx="3"/><rect x="120" y="40" width="16" height="16" rx="3"/><rect x="140" y="40" width="16" height="16" rx="3"/><rect class="a" x="160" y="40" width="16" height="16" rx="3"/><rect x="180" y="40" width="16" height="16" rx="3"/><rect class="a" x="200" y="40" width="16" height="16" rx="3"/><rect x="220" y="40" width="16" height="16" rx="3"/><rect class="a" x="240" y="40" width="16" height="16" rx="3"/><rect x="260" y="40" width="16" height="16" rx="3"/><rect class="a" x="280" y="40" width="16" height="16" rx="3"/><rect x="300" y="40" width="16" height="16" rx="3"/><rect x="0" y="60" width="16" height="16" rx="3"/><rect x="20" y="60" width="16" height="16" rx="3"/><rect x="40" y="60" width="16" height="16" rx="3"/><rect x="60" y="60" width="16" height="16" rx="3"/><rect x="80" y="60" width="16" height="16" rx="3"/><rect x="100" y="60" width="16" height="16" rx="3"/><rect x="120" y="60" width="16" height="16" rx="3"/><rect x="140" y="60" width="16" height="16" rx="3"/><rect class="a" x="160" y="60" width="16" height="16" rx="3"/><rect x="180" y="60" width="16" height="16" rx="3"/><rect x="200" y="60" width="16" height="16" rx="3"/><rect x="220" y="60" width="16" height="16" rx="3"/><rect class="a" x="240" y="60" width="16" height="16" rx="3"/><rect class="a" x="260" y="60" width="16" height="16" rx="3"/><rect class="a" x="280" y="60" width="16" height="16" rx="3"/><rect class="c" x="300" y="60" width="16" height="16" rx="3"/><rect x="0" y="80" width="16" height="16" rx="3"/><rect x="20" y="80" width="16" height="16" rx="3"/><rect class="b" x="40" y="80" width="16" height="16" rx="3"/><rect class="a" x="60" y="80" width="16" height="16" rx="3"/><rect x="80" y="80" width="16" height="16" rx="3"/><rect x="100" y="80" width="16" height="16" rx="3"/><rect x="120" y="80" width="16" height="16" rx="3"/><rect x="140" y="80" width="16" height="16" rx="3"/><rect class="b" x="160" y="80" width="16" height="16" rx="3"/><rect x="180" y="80" width="16" height="16" rx="3"/><rect x="200" y="80" width="16" height="16" rx="3"/><rect class="a" x="220" y="80" width="16" height="16" rx="3"/><rect class="a" x="240" y="80" width="16" height="16" rx="3"/><rect x="260" y="80" width="16" height="16" rx="3"/><rect class="a" x="280" y="80" width="16" height="16" rx="3"/><rect class="a" x="300" y="80" width="16" height="16" rx="3"/><rect x="0" y="100" width="16" height="16" rx="3"/><rect x="20" y="100" width="16" height="16" rx="3"/><rect x="40" y="100" width="16" height="16" rx="3"/><rect x="60" y="100" width="16" height="16" rx="3"/><rect x="80" y="100" width="16" height="16" rx="3"/><rect x="100" y="100" width="16" height="16" rx="3"/><rect x="120" y="100" width="16" height="16" rx="3"/><rect x="140" y="100" width="16" height="16" rx="3"/><rect class="a" x="160" y="100" width="16" height="16" rx="3"/><rect class="c" x="180" y="100" width="16" height="16" rx="3"/><rect class="a" x="200" y="100" width="16" height="16" rx="3"/><rect x="220" y="100" width="16" height="16" rx="3"/><rect class="c" x="240" y="100" width="16" height="16" rx="3"/><rect class="b" x="260" y="100" width="16" height="16" rx="3"/><rect class="b" x="280" y="100" width="16" height="16" rx="3"/><rect class="a" x="300" y="100" width="16" height="16" rx="3"/></svg><div class="body"><h3><a href="explainers/kv-cache.html">KV Cache · Deep Dive</a></h3><p>How language models avoid repeating work: what the KV cache stores, how much GPU memory it takes, and how serving systems manage it.</p><ul class="tags"><li>LLM inference</li><li>GPU memory</li></ul><time datetime="2026-12-29">29 Dec 2026</time></div></li>
+<li class="card" data-search="tokenization &amp; bpe explained how text becomes token ids: characters, words and subwords, then byte pair encoding trained one merge at a time. language models tokenization" data-tags="Language models|Tokenization"><svg class="cover" viewBox="-12 -12 340 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="0" y="0" width="16" height="16" rx="3"/><rect x="20" y="0" width="16" height="16" rx="3"/><rect class="a" x="40" y="0" width="16" height="16" rx="3"/><rect x="60" y="0" width="16" height="16" rx="3"/><rect class="a" x="80" y="0" width="16" height="16" rx="3"/><rect class="b" x="100" y="0" width="16" height="16" rx="3"/><rect class="a" x="120" y="0" width="16" height="16" rx="3"/><rect class="a" x="140" y="0" width="16" height="16" rx="3"/><rect class="a" x="160" y="0" width="16" height="16" rx="3"/><rect class="a" x="180" y="0" width="16" height="16" rx="3"/><rect class="b" x="200" y="0" width="16" height="16" rx="3"/><rect x="220" y="0" width="16" height="16" rx="3"/><rect class="b" x="240" y="0" width="16" height="16" rx="3"/><rect class="a" x="260" y="0" width="16" height="16" rx="3"/><rect class="a" x="280" y="0" width="16" height="16" rx="3"/><rect class="c" x="300" y="0" width="16" height="16" rx="3"/><rect class="b" x="0" y="20" width="16" height="16" rx="3"/><rect x="20" y="20" width="16" height="16" rx="3"/><rect x="40" y="20" width="16" height="16" rx="3"/><rect x="60" y="20" width="16" height="16" rx="3"/><rect class="a" x="80" y="20" width="16" height="16" rx="3"/><rect x="100" y="20" width="16" height="16" rx="3"/><rect x="120" y="20" width="16" height="16" rx="3"/><rect class="a" x="140" y="20" width="16" height="16" rx="3"/><rect class="a" x="160" y="20" width="16" height="16" rx="3"/><rect class="c" x="180" y="20" width="16" height="16" rx="3"/><rect class="a" x="200" y="20" width="16" height="16" rx="3"/><rect x="220" y="20" width="16" height="16" rx="3"/><rect class="a" x="240" y="20" width="16" height="16" rx="3"/><rect x="260" y="20" width="16" height="16" rx="3"/><rect class="a" x="280" y="20" width="16" height="16" rx="3"/><rect class="a" x="300" y="20" width="16" height="16" rx="3"/><rect x="0" y="40" width="16" height="16" rx="3"/><rect x="20" y="40" width="16" height="16" rx="3"/><rect x="40" y="40" width="16" height="16" rx="3"/><rect x="60" y="40" width="16" height="16" rx="3"/><rect x="80" y="40" width="16" height="16" rx="3"/><rect x="100" y="40" width="16" height="16" rx="3"/><rect class="c" x="120" y="40" width="16" height="16" rx="3"/><rect x="140" y="40" width="16" height="16" rx="3"/><rect x="160" y="40" width="16" height="16" rx="3"/><rect class="a" x="180" y="40" width="16" height="16" rx="3"/><rect x="200" y="40" width="16" height="16" rx="3"/><rect x="220" y="40" width="16" height="16" rx="3"/><rect x="240" y="40" width="16" height="16" rx="3"/><rect class="a" x="260" y="40" width="16" height="16" rx="3"/><rect class="a" x="280" y="40" width="16" height="16" rx="3"/><rect class="b" x="300" y="40" width="16" height="16" rx="3"/><rect x="0" y="60" width="16" height="16" rx="3"/><rect x="20" y="60" width="16" height="16" rx="3"/><rect x="40" y="60" width="16" height="16" rx="3"/><rect x="60" y="60" width="16" height="16" rx="3"/><rect x="80" y="60" width="16" height="16" rx="3"/><rect x="100" y="60" width="16" height="16" rx="3"/><rect x="120" y="60" width="16" height="16" rx="3"/><rect class="a" x="140" y="60" width="16" height="16" rx="3"/><rect x="160" y="60" width="16" height="16" rx="3"/><rect class="c" x="180" y="60" width="16" height="16" rx="3"/><rect class="c" x="200" y="60" width="16" height="16" rx="3"/><rect x="220" y="60" width="16" height="16" rx="3"/><rect class="c" x="240" y="60" width="16" height="16" rx="3"/><rect x="260" y="60" width="16" height="16" rx="3"/><rect class="a" x="280" y="60" width="16" height="16" rx="3"/><rect class="b" x="300" y="60" width="16" height="16" rx="3"/><rect x="0" y="80" width="16" height="16" rx="3"/><rect x="20" y="80" width="16" height="16" rx="3"/><rect class="b" x="40" y="80" width="16" height="16" rx="3"/><rect x="60" y="80" width="16" height="16" rx="3"/><rect x="80" y="80" width="16" height="16" rx="3"/><rect class="a" x="100" y="80" width="16" height="16" rx="3"/><rect x="120" y="80" width="16" height="16" rx="3"/><rect class="a" x="140" y="80" width="16" height="16" rx="3"/><rect x="160" y="80" width="16" height="16" rx="3"/><rect x="180" y="80" width="16" height="16" rx="3"/><rect x="200" y="80" width="16" height="16" rx="3"/><rect class="b" x="220" y="80" width="16" height="16" rx="3"/><rect x="240" y="80" width="16" height="16" rx="3"/><rect class="b" x="260" y="80" width="16" height="16" rx="3"/><rect class="a" x="280" y="80" width="16" height="16" rx="3"/><rect x="300" y="80" width="16" height="16" rx="3"/><rect x="0" y="100" width="16" height="16" rx="3"/><rect x="20" y="100" width="16" height="16" rx="3"/><rect x="40" y="100" width="16" height="16" rx="3"/><rect x="60" y="100" width="16" height="16" rx="3"/><rect x="80" y="100" width="16" height="16" rx="3"/><rect x="100" y="100" width="16" height="16" rx="3"/><rect class="b" x="120" y="100" width="16" height="16" rx="3"/><rect class="a" x="140" y="100" width="16" height="16" rx="3"/><rect class="b" x="160" y="100" width="16" height="16" rx="3"/><rect class="a" x="180" y="100" width="16" height="16" rx="3"/><rect x="200" y="100" width="16" height="16" rx="3"/><rect x="220" y="100" width="16" height="16" rx="3"/><rect x="240" y="100" width="16" height="16" rx="3"/><rect class="a" x="260" y="100" width="16" height="16" rx="3"/><rect class="a" x="280" y="100" width="16" height="16" rx="3"/><rect class="c" x="300" y="100" width="16" height="16" rx="3"/></svg><div class="body"><h3><a href="explainers/tokenization-bpe.html">Tokenization &amp; BPE Explained</a></h3><p>How text becomes token IDs: characters, words and subwords, then byte pair encoding trained one merge at a time.</p><ul class="tags"><li>Language models</li><li>Tokenization</li></ul><time datetime="2026-11-01">01 Nov 2026</time></div></li>
+  </ul>
+  <p id="empty" role="status" hidden>No explainer matches. Clear the search or pick another topic.</p>
+</main>
+<footer>
+  <div class="wrap">
+    <span>Made by Murtuza Saifee</span>
+    <a href="https://github.com/Murtuzasaifee">More on GitHub</a>
+  </div>
+</footer>
+<script>
+(() => {
+  const root = document.documentElement;
+  document.getElementById('theme').addEventListener('click', () => {
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+  });
+
+  // Hero: loose pieces settle into a grid whose lit cells form a staircase.
+  const art = document.querySelector('.assembly');
+  for (let row = 0; row < 5; row++) for (let col = 0; col < 6; col++) {
+    const cell = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    const n = row * 6 + col;
+    const lit = col <= row + 1;
+    Object.entries({ x: col * 54 + 1, y: row * 52 + 1, width: 46, height: 44, rx: 8 }).forEach(([k, v]) => cell.setAttribute(k, v));
+    cell.style.setProperty('--c', !lit ? 'rgba(169,229,212,.1)' : col === row + 1 ? '#D9F26B' : (row + col) % 2 ? '#14806E' : '#3FA08E');
+    cell.style.setProperty('--x', `${((n * 47) % 120) - 60}px`);
+    cell.style.setProperty('--y', `${((n * 71) % 120) - 60}px`);
+    cell.style.setProperty('--r', `${((n * 37) % 90) - 45}deg`);
+    cell.style.setProperty('--d', `${col * 90 + row * 40}ms`);
+    art.append(cell);
+  }
+
+  const cards = [...document.querySelectorAll('.card')];
+  const buttons = [...document.querySelectorAll('#filters button')];
+  const search = document.getElementById('search');
+  const active = new Set();
+  const apply = () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const card of cards) {
+      const tags = card.dataset.tags.split('|');
+      const match = words.every(w => card.dataset.search.includes(w)) && (!active.size || tags.some(t => active.has(t)));
+      card.hidden = !match;
+      shown += match;
+    }
+    document.getElementById('empty').hidden = shown > 0;
+  };
+  search.addEventListener('input', apply);
+  buttons.forEach(button => button.addEventListener('click', () => {
+    const on = !active.has(button.dataset.tag);
+    on ? active.add(button.dataset.tag) : active.delete(button.dataset.tag);
+    button.setAttribute('aria-pressed', on);
+    apply();
+  }));
+})();
+</script>
+</body>
+</html>
