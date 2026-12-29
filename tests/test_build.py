@@ -55,6 +55,20 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("<i>", index)
         self.assertIn("A & B \\| &lt;i>", (self.root / "README.md").read_text())
 
+    def test_hand_drawn_cover_used_when_present(self):
+        (self.root / "site/covers").mkdir()
+        (self.root / "site/covers/x.svg").write_text('<svg id="drawn"></svg>')
+        self.add("x.html", page())
+        build(self.root)
+        self.assertIn('<svg id="drawn"></svg>', (self.root / "index.html").read_text())
+
+    def test_generated_cover_spells_the_title_escaped(self):
+        self.add("x.html", page(title="Attention &lt;b&gt;"))
+        build(self.root)
+        index = (self.root / "index.html").read_text()
+        self.assertIn(">Atte</text>", index)
+        self.assertNotIn("<b>", index)
+
     def test_newest_first_and_readme_surroundings_kept(self):
         self.add("old.html", page(title="Old", date="2025-01-01"))
         self.add("new.html", page(title="New"))

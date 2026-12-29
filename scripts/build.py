@@ -1,8 +1,8 @@
 """Generate index.html and the README table from the pages in explainers/."""
 
-import hashlib
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from html import escape
@@ -11,9 +11,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE_URL = "https://murtuzasaifee.github.io/topic_explainers/"
+SITE_URL = "https://murtuzasaifee.github.io/how-ai-works/"
 START, END = "<!-- explainers:start -->", "<!-- explainers:end -->"
-COVER_COLUMNS, COVER_ROWS = 16, 6
+COVER_WIDTH, COVER_ROWS, PIECE = 400, 3, 4
 
 
 class BuildError(Exception):
@@ -81,34 +81,40 @@ def _href(item: Explainer) -> str:
     return f"explainers/{quote(item.slug)}.html"
 
 
-def _cover(slug: str) -> str:
-    """Block pattern unique to each page, stable between builds."""
-    digest = hashlib.shake_256(slug.encode()).digest(COVER_COLUMNS * COVER_ROWS)
-    cells = []
-    for index in range(COVER_COLUMNS * COVER_ROWS):
-        row, column = divmod(index, COVER_COLUMNS)
-        # Denser toward the right, like a cache or merge table filling up.
-        if digest[index] > 235 - column * 11:
-            tone = "c" if digest[index] % 9 == 0 else "b" if digest[index] % 3 == 0 else "a"
-            cells.append(f'<rect class="{tone}" x="{column * 20}" y="{row * 20}" width="16" height="16" rx="3"/>')
-        else:
-            cells.append(f'<rect x="{column * 20}" y="{row * 20}" width="16" height="16" rx="3"/>')
-    return (
-        f'<svg class="cover" viewBox="-12 -12 {COVER_COLUMNS * 20 + 20} {COVER_ROWS * 20 + 20}" '
-        f'preserveAspectRatio="xMidYMid slice" aria-hidden="true">{"".join(cells)}</svg>'
-    )
+def _title_cover(title: str) -> str:
+    """Fallback art: the title chopped into token-like tiles."""
+    pieces = [word[i : i + PIECE] for word in re.findall(r"\w+", title) for i in range(0, len(word), PIECE)]
+    tiles, x, row = [], 0, 0
+    for index, piece in enumerate(pieces):
+        width = 24 + 22 * len(piece)
+        if x + width > COVER_WIDTH:
+            x, row = 0, row + 1
+        if row == COVER_ROWS:
+            break
+        y = 34 + row * 66
+        tiles.append(
+            f'<g class="t{index % 3}"><rect x="{40 + x}" y="{y}" width="{width}" height="54" rx="12"/>'
+            f'<text x="{40 + x + width / 2:g}" y="{y + 37}">{escape(piece)}</text></g>'
+        )
+        x += width + 10
+    return f'<svg class="title-art" viewBox="0 0 480 260" aria-hidden="true">{"".join(tiles)}</svg>'
 
 
-def _card(item: Explainer) -> str:
-    tags = "".join(f"<li>{escape(tag)}</li>" for tag in item.tags)
+def _cover(root: Path, item: Explainer) -> str:
+    drawn = root / "site/covers" / f"{item.slug}.svg"
+    return drawn.read_text(encoding="utf-8").strip() if drawn.is_file() else _title_cover(item.title)
+
+
+def _card(root: Path, item: Explainer) -> str:
     search = " ".join((item.title, item.description, *item.tags)).lower()
+    topics = ", ".join(item.tags)
     return (
         f'<li class="card" data-search="{escape(search)}" data-tags="{escape("|".join(item.tags))}">'
-        f"{_cover(item.slug)}"
-        f'<div class="body"><h3><a href="{_href(item)}">{escape(item.title)}</a></h3>'
+        f'<div class="art">{_cover(root, item)}</div>'
+        f'<div><h2><a href="{_href(item)}">{escape(item.title)}</a></h2>'
         f"<p>{escape(item.description)}</p>"
-        f'<ul class="tags">{tags}</ul>'
-        f'<time datetime="{item.published.isoformat()}">{item.published:%d %b %Y}</time></div></li>'
+        f'<small>{escape(topics)}, <time datetime="{item.published.isoformat()}">{item.published:%B %Y}</time></small>'
+        "</div></li>"
     )
 
 
@@ -137,14 +143,15 @@ def build(root: Path) -> list[Explainer]:
     if not (found_start and found_end):
         raise BuildError(f"README.md: missing {START} / {END} markers")
 
-    all_tags = sorted({tag for item in items for tag in item.tags}, key=str.lower)
+    tag_counts = Counter(tag for item in items for tag in item.tags)
     values = {
-        "count": f"{len(items)} explainer{'' if len(items) == 1 else 's'}",
+        "count": str(len(items)),
         "filters": "".join(
-            f'<button type="button" data-tag="{escape(t)}" aria-pressed="false">{escape(t)}</button>'
-            for t in all_tags
+            f'<li><button type="button" data-tag="{escape(tag)}" aria-pressed="false">'
+            f"{escape(tag)}<span>{tag_counts[tag]}</span></button></li>"
+            for tag in sorted(tag_counts, key=str.lower)
         ),
-        "cards": "\n".join(_card(item) for item in items),
+        "cards": "\n".join(_card(root, item) for item in items),
     }
     template = (root / "site/template.html").read_text(encoding="utf-8")
     index = re.sub(r"\{\{(count|filters|cards)\}\}", lambda m: values[m[1]], template)
