@@ -36,6 +36,7 @@ https://murtuzasaifee.github.io/how-ai-works/.
 
 ## Rules
 
+- `README.md` is public-facing. Keep contributor and setup instructions here, not there.
 - `index.html` and the table between the `explainers:start` / `explainers:end` markers in `README.md`
   are generated. Never edit them by hand; edit `site/template.html` or `scripts/build.py`, then build.
 - The build script uses the Python standard library only (3.11 or newer). Add a test in `tests/`

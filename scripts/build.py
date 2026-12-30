@@ -114,7 +114,7 @@ def _card(root: Path, item: Explainer) -> str:
         f'<div><h2><a href="{_href(item)}">{escape(item.title)}</a></h2>'
         f"<p>{escape(item.description)}</p>"
         f'<small>{escape(topics)}, <time datetime="{item.published.isoformat()}">{item.published:%B %Y}</time></small>'
-        "</div></li>"
+        '<span class="read" aria-hidden="true">Start reading</span></div></li>'
     )
 
 
