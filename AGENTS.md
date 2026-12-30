@@ -61,6 +61,7 @@ https://murtuzasaifee.github.io/how-ai-works/.
 - The landing page is a sidebar plus one large drawing of a language model whose parts link to the
   explainers. Neutral surfaces, one dark red accent, IBM Plex Sans. Do not restyle it unless asked.
 - `assets/banner-light.svg` and `assets/banner-dark.svg` show the same drawing in the README. Update
-  both when the drawing changes, and retake `assets/share.png` (1200×630, the light banner), the picture
-  for shared links to the home page.
+  both when the drawing changes, and keep `site/share.html` in line with it.
+- `site/share.html` is the picture shown when the home page or glossary is shared. Screenshot it at
+  1200×630 to `assets/share.png`. Keep its text large: feeds show it at about half size.
 - `docs/` holds local planning notes. Do not commit it.
