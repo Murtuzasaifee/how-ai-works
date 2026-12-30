@@ -16,17 +16,37 @@
 ## A look inside
 
 <p align="center">
-  <a href="https://murtuzasaifee.github.io/how-ai-works/explainers/kv-cache.html"><img src="assets/preview-kv-cache.png" alt="KV Cache explainer" width="49%"></a>
+  <a href="https://murtuzasaifee.github.io/how-ai-works/explainers/llm-anatomy.html"><img src="assets/preview-llm-anatomy.png" alt="LLM Anatomy explainer" width="49%"></a>
   <a href="https://murtuzasaifee.github.io/how-ai-works/explainers/tokenization-bpe.html"><img src="assets/preview-tokenization-bpe.png" alt="Tokenization and BPE explainer" width="49%"></a>
+  <a href="https://murtuzasaifee.github.io/how-ai-works/explainers/rope.html"><img src="assets/preview-rope.png" alt="Rotary positional embedding explainer" width="49%"></a>
+  <a href="https://murtuzasaifee.github.io/how-ai-works/explainers/flash-attention.html"><img src="assets/preview-flash-attention.png" alt="FlashAttention explainer" width="49%"></a>
+  <a href="https://murtuzasaifee.github.io/how-ai-works/explainers/kv-cache.html"><img src="assets/preview-kv-cache.png" alt="KV Cache explainer" width="49%"></a>
 </p>
 
-## Explainers
+## Learning path
+
+New to this? Read them in order, from 1 to 5.
 
 <!-- explainers:start -->
-| Explainer | What you will learn | Topics |
+### Start here
+
+| # | Explainer | What you will learn |
 |---|---|---|
-| [KV Cache · Deep Dive](https://murtuzasaifee.github.io/how-ai-works/explainers/kv-cache.html) | How language models avoid repeating work: what the KV cache stores, how much GPU memory it takes, and how serving systems manage it. | LLM inference, GPU memory |
-| [Tokenization & BPE Explained](https://murtuzasaifee.github.io/how-ai-works/explainers/tokenization-bpe.html) | How text becomes token IDs: characters, words and subwords, then byte pair encoding trained one merge at a time. | Language models, Tokenization |
+| 1 | [LLM Anatomy Explained](https://murtuzasaifee.github.io/how-ai-works/explainers/llm-anatomy.html) | Five numbers that describe any language model: vocabulary, dimensions, layers, parameters and context window. |
+| 2 | [Tokenization & BPE Explained](https://murtuzasaifee.github.io/how-ai-works/explainers/tokenization-bpe.html) | How text becomes token IDs: characters, words and subwords, then byte pair encoding trained one merge at a time. |
+
+### Inside the transformer
+
+| # | Explainer | What you will learn |
+|---|---|---|
+| 3 | [RoPE: Rotary Positional Embedding, explained](https://murtuzasaifee.github.io/how-ai-works/explainers/rope.html) | How a transformer learns word order: rotary positional embedding, explained by turning arrows. |
+
+### Making it fast
+
+| # | Explainer | What you will learn |
+|---|---|---|
+| 4 | [FlashAttention · Explained](https://murtuzasaifee.github.io/how-ai-works/explainers/flash-attention.html) | The same attention answer with far less waiting: tile the work on the GPU and never build the full score table. |
+| 5 | [KV Cache · Deep Dive](https://murtuzasaifee.github.io/how-ai-works/explainers/kv-cache.html) | How language models avoid repeating work: what the KV cache stores, how much GPU memory it takes, and how serving systems manage it. |
 <!-- explainers:end -->
 
 ## How to read them

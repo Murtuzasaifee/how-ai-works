@@ -1,5 +1,6 @@
 """Generate index.html and the README table from the pages in explainers/."""
 
+import json
 import re
 import sys
 from collections import Counter
@@ -27,6 +28,13 @@ class Explainer:
     description: str
     tags: tuple[str, ...]
     published: date
+
+
+@dataclass(frozen=True)
+class Section:
+    title: str
+    summary: str
+    explainers: tuple[Explainer, ...]
 
 
 class _HeadParser(HTMLParser):
@@ -105,13 +113,13 @@ def _cover(root: Path, item: Explainer) -> str:
     return drawn.read_text(encoding="utf-8").strip() if drawn.is_file() else _title_cover(item.title)
 
 
-def _card(root: Path, item: Explainer) -> str:
+def _card(root: Path, item: Explainer, number: int, is_new: bool) -> str:
     search = " ".join((item.title, item.description, *item.tags)).lower()
     topics = ", ".join(item.tags)
     return (
-        f'<li class="card" data-search="{escape(search)}" data-tags="{escape("|".join(item.tags))}">'
+        f'<li class="card{" new" if is_new else ""}" data-search="{escape(search)}" data-tags="{escape("|".join(item.tags))}">'
         f'<div class="art">{_cover(root, item)}</div>'
-        f'<div><h2><a href="{_href(item)}">{escape(item.title)}</a></h2>'
+        f'<div><h3><a href="{_href(item)}">{number}. {escape(item.title)}</a></h3>'
         f"<p>{escape(item.description)}</p>"
         f'<small>{escape(topics)}, <time datetime="{item.published.isoformat()}">{item.published:%B %Y}</time></small>'
         '<span class="read" aria-hidden="true">Start reading</span></div></li>'
@@ -122,20 +130,58 @@ def _cell(text: str) -> str:
     return " ".join(text.split()).replace("<", "&lt;").replace("|", "\\|")
 
 
-def _table(items: list[Explainer]) -> str:
-    rows = ["| Explainer | What you will learn | Topics |", "|---|---|---|"]
-    rows += [
-        f"| [{_cell(i.title)}]({SITE_URL}{_href(i)}) | {_cell(i.description)} | {_cell(', '.join(i.tags))} |"
-        for i in items
+def _sections(root: Path, items: list[Explainer]) -> list[Section]:
+    """Group explainers in reading order. Every explainer must be listed exactly once."""
+    config = json.loads((root / "site/sections.json").read_text(encoding="utf-8"))
+    listed = Counter(slug for entry in config for slug in entry["explainers"])
+    by_slug = {item.slug: item for item in items}
+    problems = [
+        f"{label}: {', '.join(sorted(slugs))}"
+        for label, slugs in (
+            ("not listed", by_slug.keys() - listed.keys()),
+            ("no such file", listed.keys() - by_slug.keys()),
+            ("listed twice", [slug for slug, count in listed.items() if count > 1]),
+        )
+        if slugs
     ]
-    return "\n".join(rows)
+    if problems:
+        raise BuildError(f"site/sections.json: {'; '.join(problems)}")
+    return [
+        Section(entry["title"], entry["summary"], tuple(by_slug[slug] for slug in entry["explainers"]))
+        for entry in config
+    ]
+
+
+def _render(root: Path, sections: list[Section]) -> str:
+    latest = max((i.published for s in sections for i in s.explainers), default=None)
+    number, blocks = 0, []
+    for section in sections:
+        cards = []
+        for item in section.explainers:
+            number += 1
+            cards.append(_card(root, item, number, item.published == latest))
+        blocks.append(
+            f'<section class="part"><h2>{escape(section.title)}</h2><p>{escape(section.summary)}</p>\n'
+            f"<ul>\n{chr(10).join(cards)}\n</ul></section>"
+        )
+    return "\n".join(blocks)
+
+
+def _table(sections: list[Section]) -> str:
+    blocks, number = [], 0
+    for section in sections:
+        rows = [f"### {_cell(section.title)}", "", "| # | Explainer | What you will learn |", "|---|---|---|"]
+        for item in section.explainers:
+            number += 1
+            rows.append(f"| {number} | [{_cell(item.title)}]({SITE_URL}{_href(item)}) | {_cell(item.description)} |")
+        blocks.append("\n".join(rows))
+    return "\n\n".join(blocks)
 
 
 def build(root: Path) -> list[Explainer]:
-    items = sorted(
-        (load(path) for path in (root / "explainers").glob("*.html")),
-        key=lambda i: (-i.published.toordinal(), i.title.lower()),
-    )
+    items = [load(path) for path in sorted((root / "explainers").glob("*.html"))]
+    sections = _sections(root, items)
+    items = [item for section in sections for item in section.explainers]
     readme_path = root / "README.md"
     readme = readme_path.read_text(encoding="utf-8")
     before, found_start, rest = readme.partition(START)
@@ -151,13 +197,13 @@ def build(root: Path) -> list[Explainer]:
             f"{escape(tag)}<span>{tag_counts[tag]}</span></button></li>"
             for tag in sorted(tag_counts, key=str.lower)
         ),
-        "cards": "\n".join(_card(root, item) for item in items),
+        "cards": _render(root, sections),
     }
     template = (root / "site/template.html").read_text(encoding="utf-8")
     index = re.sub(r"\{\{(count|filters|cards)\}\}", lambda m: values[m[1]], template)
 
     (root / "index.html").write_text(index, encoding="utf-8")
-    readme_path.write_text(f"{before}{START}\n{_table(items)}\n{END}{after}", encoding="utf-8")
+    readme_path.write_text(f"{before}{START}\n{_table(sections)}\n{END}{after}", encoding="utf-8")
     return items
 
 

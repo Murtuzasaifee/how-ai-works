@@ -23,7 +23,9 @@ https://murtuzasaifee.github.io/how-ai-works/.
    - Colors: `currentColor`, `var(--accent)`, `var(--on-accent)` only, so both themes work.
    - The SVG is inlined into `index.html`: no `id` attributes or `<style>` rules that could collide.
    - Match the style of `site/covers/kv-cache.svg`.
-5. Build, test and preview:
+5. Add the slug to `site/sections.json`, at its place in the reading order. The build fails if an
+   explainer is missing or listed twice.
+6. Build, test and preview:
 
    ```bash
    python3 scripts/build.py
@@ -31,8 +33,10 @@ https://murtuzasaifee.github.io/how-ai-works/.
    python3 -m http.server 8000
    ```
 
-6. Check the card on the home page and click through the new explainer, at desktop and phone width.
-7. Commit the explainer, its cover, `index.html` and `README.md` together. Pushing to `master` deploys.
+7. Add a 1200×675 screenshot of the title slide as `assets/preview-<slug>.png` and link it under
+   "A look inside" in `README.md`.
+8. Check the card on the home page and click through the new explainer, at desktop and phone width.
+9. Commit the explainer, its cover, its preview image, `site/sections.json`, `index.html` and `README.md` together. Pushing to `master` deploys.
 
 ## Rules
 

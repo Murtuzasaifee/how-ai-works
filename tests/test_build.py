@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -32,7 +33,14 @@ class BuildTest(unittest.TestCase):
     def add(self, name, html):
         path = self.root / "explainers" / name
         path.write_text(html)
+        slugs = sorted(p.stem for p in (self.root / "explainers").glob("*.html"))
+        self.sections(("All", slugs))
         return path
+
+    def sections(self, *groups):
+        (self.root / "site/sections.json").write_text(
+            json.dumps([{"title": t, "summary": "S", "explainers": s} for t, s in groups])
+        )
 
     def test_missing_or_empty_meta_names_file_and_tag(self):
         for html in (page(description=""), page().replace('name="description"', 'name="x"')):
@@ -69,14 +77,33 @@ class BuildTest(unittest.TestCase):
         self.assertIn(">Atte</text>", index)
         self.assertNotIn("<b>", index)
 
-    def test_newest_first_and_readme_surroundings_kept(self):
+    def test_section_order_wins_and_readme_surroundings_kept(self):
         self.add("old.html", page(title="Old", date="2025-01-01"))
         self.add("new.html", page(title="New"))
-        self.assertEqual([i.title for i in build(self.root)], ["New", "Old"])
+        self.sections(("Basics", ["old"]), ("Advanced", ["new"]))
+        self.assertEqual([i.title for i in build(self.root)], ["Old", "New"])
+        index = (self.root / "index.html").read_text()
+        self.assertLess(index.index("Basics"), index.index("Advanced"))
         readme = (self.root / "README.md").read_text()
         self.assertTrue(readme.startswith("intro\n") and readme.endswith("outro\n"))
         self.assertNotIn("old\n", readme)
         self.assertIn("explainers/new.html", readme)
+
+    def test_only_latest_date_is_marked_new(self):
+        self.add("old.html", page(title="Old", date="2025-01-01"))
+        self.add("a.html", page(title="A"))
+        self.add("b.html", page(title="B"))
+        build(self.root)
+        index = (self.root / "index.html").read_text()
+        self.assertEqual(index.count('class="card new"'), 2)
+        self.assertEqual(index.count('class="card"'), 1)
+
+    def test_sections_must_list_each_explainer_exactly_once(self):
+        self.add("a.html", page())
+        for slugs, message in (([], "a"), (["a", "a"], "a"), (["a", "ghost"], "ghost")):
+            self.sections(("All", slugs))
+            with self.assertRaisesRegex(BuildError, f"sections.json.*{message}"):
+                build(self.root)
 
     def test_missing_readme_markers_fails_without_writing(self):
         (self.root / "README.md").write_text("no markers")
