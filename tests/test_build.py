@@ -61,7 +61,7 @@ class BuildTest(unittest.TestCase):
         index = (self.root / "index.html").read_text()
         self.assertIn("A &amp; B | &lt;i&gt; {{count}}", index)
         self.assertNotIn("<i>", index)
-        self.assertIn("A & B \\| &lt;i>", (self.root / "README.md").read_text())
+        self.assertIn("A &amp; B | &lt;i&gt;", (self.root / "README.md").read_text())
 
     def test_hand_drawn_cover_used_when_present(self):
         (self.root / "site/covers").mkdir()
@@ -95,6 +95,29 @@ class BuildTest(unittest.TestCase):
             self.sections(("All", slugs))
             with self.assertRaisesRegex(BuildError, f"sections.json.*{message}"):
                 build(self.root)
+
+    def test_map_numbers_follow_section_order(self):
+        (self.root / "site/template.html").write_text("{{map}}")
+        (self.root / "site/map.svg").write_text("{{n:b}}={{title:b}}")
+        self.add("a.html", page(title="A"))
+        self.add("b.html", page(title="B &amp; C"))
+        build(self.root)
+        self.assertEqual((self.root / "index.html").read_text(), "2=B &amp; C")
+
+    def test_map_naming_unknown_explainer_fails(self):
+        (self.root / "site/template.html").write_text("{{map}}")
+        (self.root / "site/map.svg").write_text("{{n:ghost}}")
+        self.add("a.html", page())
+        with self.assertRaisesRegex(BuildError, "ghost"):
+            build(self.root)
+
+    def test_scene_count_shown_only_when_known(self):
+        self.add("a.html", page() + '<section class="slide x"></section>' * 3)
+        self.add("b.html", page())
+        build(self.root)
+        index = (self.root / "index.html").read_text()
+        self.assertEqual(index.count("scenes"), 1)
+        self.assertIn("3 scenes", index)
 
     def test_missing_readme_markers_fails_without_writing(self):
         (self.root / "README.md").write_text("no markers")

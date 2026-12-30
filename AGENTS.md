@@ -33,8 +33,12 @@ https://murtuzasaifee.github.io/how-ai-works/.
    python3 -m http.server 8000
    ```
 
-7. Add a 1200×675 screenshot of the title slide as `assets/preview-<slug>.png` and link it under
-   "A look inside" in `README.md`.
+7. Add a 1200×675 screenshot of the title slide as `assets/preview-<slug>.png`. The build puts it in
+   the README.
+   If the topic is a part of a language model, also give it a place in the drawing, `site/map.svg`:
+   a `<g id="map-...">` in `<defs>`, then an `<a class="stop">` in both the `wide` and `tall` versions.
+   Use `{{n:<slug>}}` and `{{title:<slug>}}` so numbers follow `site/sections.json`, and add the slug
+   to `route` in `site/template.html`.
 8. Check the card on the home page and click through the new explainer, at desktop and phone width.
 9. Commit the explainer, its cover, its preview image, `site/sections.json`, `index.html` and `README.md` together. Pushing to `master` deploys.
 
@@ -43,10 +47,12 @@ https://murtuzasaifee.github.io/how-ai-works/.
 - When replacing an existing explainer with a new version, keep its three `<meta>` tags and retake
   its preview image.
 - `README.md` is public-facing. Keep contributor and setup instructions here, not there.
-- `index.html` and the table between the `explainers:start` / `explainers:end` markers in `README.md`
+- `index.html` and the listing between the `explainers:start` / `explainers:end` markers in `README.md`
   are generated. Never edit them by hand; edit `site/template.html` or `scripts/build.py`, then build.
 - The build script uses the Python standard library only (3.11 or newer). Add a test in `tests/`
   for any change to it.
-- The landing page uses the sidebar "library" design: neutral surfaces, one dark red accent,
-  IBM Plex Sans. Do not restyle it unless asked.
+- The landing page is a sidebar plus one large drawing of a language model whose parts link to the
+  explainers. Neutral surfaces, one dark red accent, IBM Plex Sans. Do not restyle it unless asked.
+- `assets/banner-light.svg` and `assets/banner-dark.svg` show the same drawing in the README. Update
+  both when the drawing changes.
 - `docs/` holds local planning notes. Do not commit it.

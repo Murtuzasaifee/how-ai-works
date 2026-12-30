@@ -7,13 +7,13 @@
 <title>How AI Works: visual, step-by-step explainers</title>
 <meta name="description" content="Visual, step-by-step explainers on AI and language models, by Murtuza Saifee.">
 <meta property="og:title" content="How AI Works">
-<meta property="og:description" content="Visual, step-by-step explainers, one idea at a time.">
+<meta property="og:description" content="A language model, opened up. Click any part to see how it works.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://murtuzasaifee.github.io/how-ai-works/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%239D2B25'/%3E%3Cpath d='M8 9h6v14H8z' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M18 8h7v16h-7z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wdth,wght@85..100,400..600&display=swap" rel="stylesheet">
 <script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
 <style>
 :root{--bg:#fff;--side:#F6F6F7;--active:#E9E9EC;--ink:#1B1D21;--soft:#52555C;--faint:#6B6E76;--line:#E4E4E7;--accent:#9D2B25;--on-accent:#fff;color-scheme:light}
@@ -36,28 +36,49 @@ aside{background:var(--side);border-right:1px solid var(--line);padding:32px 24p
 .links a:hover{color:var(--ink);text-decoration:underline}
 #theme{background:none;border:0;padding:0;cursor:pointer;color:inherit}
 #theme:hover{color:var(--ink)}
-main{padding:56px clamp(20px,5vw,64px) 80px;max-width:1000px;width:100%}
-h1{font-size:1.9rem;line-height:1.25;font-weight:600;letter-spacing:-.015em}
-.lede{color:var(--faint);margin:6px 0 36px;font-size:1rem}
-.demo{border:1px solid var(--line);border-radius:12px;background:var(--side);padding:24px;margin-bottom:36px;display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;align-items:center}
-.demo[hidden]{display:none}
-.demo h2{font-size:1rem;margin-bottom:14px}
-#sentence{display:flex;flex-wrap:wrap;gap:6px;min-height:42px}
-#sentence li{padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:1.05rem;animation:arrive .35s both}
-#sentence li.picked{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-@keyframes arrive{from{opacity:0;transform:translateY(8px)}}
-.demo figcaption{margin-top:14px;color:var(--faint);font-size:.85rem}
-.demo figcaption a{color:var(--accent)}
-.demo figcaption button{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
-#odds li{display:grid;grid-template-columns:48px 1fr 38px;gap:10px;align-items:center;font-size:.85rem;color:var(--soft);line-height:2}
-#odds i{height:8px;border-radius:4px;background:var(--faint);opacity:.45;width:var(--w);transition:width .5s}
-#odds li:first-child i{background:var(--accent);opacity:1}
-#odds span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.card{position:relative;display:grid;grid-template-columns:180px minmax(0,1fr);gap:32px;align-items:center;padding:24px;border:1px solid var(--line);border-radius:8px;margin-bottom:14px;transition:border-color .15s}
-.card[hidden]{display:none}
-.card:hover{border-color:var(--accent);box-shadow:0 6px 24px rgb(0 0 0/.08)}
-.read{display:inline-block;margin-top:10px;color:var(--accent);font-size:.88rem;font-weight:500}
-.card:hover .read{text-decoration:underline}
+main{padding:52px clamp(20px,5vw,64px) 80px;max-width:1040px;width:100%}
+h1{font-size:clamp(2.3rem,5.2vw,3.9rem);line-height:1.04;font-weight:600;font-stretch:85%;letter-spacing:-.025em}
+.lede{color:var(--soft);margin:14px 0 40px;font-size:1.1rem;max-width:56ch}
+[hidden]{display:none!important}
+.machine{position:relative;margin-bottom:64px}
+.map{display:block;width:100%;height:auto;overflow:visible}
+.map.tall{display:none}
+.map text,.map use{font-family:inherit}
+.stop{--part:var(--ink);cursor:pointer;text-decoration:none;outline:none}
+.stop.out{cursor:default}
+.stop:hover,.stop:focus-visible,.stop.live{--part:var(--accent);--tint:var(--side)}
+.hit{fill:var(--tint,transparent);transition:fill .2s}
+.o{fill:var(--bg);stroke:var(--part);stroke-width:1.3;transition:stroke .2s}
+.back{stroke:var(--line)}
+.x{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:3 3}
+.f{fill:var(--accent)}
+.s{fill:var(--faint)}
+.hand{stroke:var(--accent);stroke-width:2.4;stroke-linecap:round}
+.wire,.flow{fill:none;stroke:var(--faint);stroke-width:1.2}
+.shelf{fill:none;stroke:var(--faint);stroke-width:1.2;stroke-dasharray:5 5}
+.dot{fill:var(--part);transition:fill .2s}
+.num{fill:var(--bg);font-size:12.5px;font-weight:600;text-anchor:middle}
+.lbl{fill:var(--part);font-size:15px;font-weight:600;transition:fill .2s}
+.w,.wf{fill:var(--ink);font-size:14px;text-anchor:middle}
+.wf{fill:var(--on-accent)}
+.note{fill:var(--faint);font-size:13px}
+.running .out{opacity:0}
+.out{transition:opacity .4s}
+.readout{position:absolute;left:0;bottom:0;width:27%;font-size:.88rem;line-height:1.5;color:var(--soft)}
+.readout strong{display:block;color:var(--ink);font-size:.98rem;line-height:1.35;margin-bottom:4px}
+#run{margin-top:10px;padding:5px 12px;background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+#run:hover{border-color:var(--accent);color:var(--accent)}
+.part{margin-bottom:44px}
+.part>h2{font-size:1.5rem;line-height:1.3;font-weight:600;font-stretch:90%}
+.part>p{color:var(--faint);margin-bottom:14px}
+.card{position:relative;display:grid;grid-template-columns:30px 168px minmax(0,1fr);gap:24px;align-items:center;padding:16px 16px 16px 0;border-radius:8px}
+.card::before{content:"";position:absolute;left:14.5px;top:0;bottom:0;width:1px;background:var(--line)}
+.card:first-child::before{top:50%}
+.card:last-child::before{bottom:50%}
+.card:only-child::before{display:none}
+.step{position:relative;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--bg);border:1.3px solid var(--ink);font-size:.86rem;font-weight:600}
+.card.opened .step{background:var(--ink);color:var(--bg)}
+.card:hover .step{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .card:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .art{background:var(--side);border-radius:6px;padding:4px}
 .art svg{display:block;width:100%;height:auto;transition:transform .25s}
@@ -66,29 +87,36 @@ h1{font-size:1.9rem;line-height:1.25;font-weight:600;letter-spacing:-.015em}
 .title-art rect{fill:none;stroke:var(--ink);stroke-width:2}
 .title-art .t1 rect{fill:var(--accent);stroke:var(--accent)}
 .title-art .t1 text{fill:var(--on-accent)}
-.part{margin-bottom:40px}
-.part[hidden]{display:none}
-.part>h2{font-size:1.35rem;font-weight:600}
-.part>p{color:var(--faint);margin-bottom:16px}
-h3{font-size:1.2rem;line-height:1.35;font-weight:600;margin-bottom:4px}
+h3{font-size:1.2rem;line-height:1.35;font-weight:600;margin-bottom:3px}
 h3 a{text-decoration:none}
 h3 a::after{content:"";position:absolute;inset:0}
 h3 a:focus-visible{outline:none}
-.card p{color:var(--soft)}
-small{display:block;margin-top:10px;font-size:.83rem;color:var(--faint)}
+.card:hover h3{color:var(--accent)}
+.card p{color:var(--soft);max-width:62ch}
+small{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:7px;font-size:.83rem;color:var(--faint)}
+small span:first-child:not(:last-child){color:var(--ink);font-weight:500}
+#progress{font-size:.88rem;color:var(--soft)}
+#progress div{display:flex;gap:4px;margin-top:8px}
+#progress i{flex:1;height:6px;border-radius:2px;background:var(--line)}
+#progress i.on{background:var(--accent)}
 #empty{color:var(--faint);padding:24px 0}
+@media (max-width:1000px){.readout{position:static;width:auto;margin-top:20px;max-width:60ch;min-height:6.5em}}
 @media (max-width:760px){
   body{display:block}
   aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:22px 20px;gap:16px}
   #filters{display:flex;flex-wrap:wrap;gap:6px}
   #filters button{width:auto;border:1px solid var(--line)}
   .links{flex-direction:row;gap:20px}
-  main{padding:32px 20px 56px}
-  .card{grid-template-columns:1fr;gap:16px;padding:20px}
-  .art{max-width:240px}
-  .demo{grid-template-columns:1fr;padding:18px}
+  main{padding:36px 20px 56px}
+  .map.wide{display:none}
+  .map.tall{display:block;max-width:440px;margin-inline:auto}
+  .card{grid-template-columns:30px minmax(0,1fr);gap:14px 16px;align-items:start;padding:18px 0}
+  .card>div:last-child{grid-column:2}
+  .art{max-width:220px}
+  .card:first-child::before{top:18px}
+  .card:last-child::before{bottom:auto;height:18px}
 }
-@media (prefers-reduced-motion:reduce){#sentence li{animation:none}#odds i,.art svg{transition:none}.card:hover .art svg{transform:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.card:hover .art svg{transform:none}}
 </style>
 </head>
 <body>
@@ -101,6 +129,7 @@ small{display:block;margin-top:10px;font-size:.83rem;color:var(--faint)}
       {{filters}}
     </ul>
   </nav>
+  <div id="progress" hidden><span></span><div aria-hidden="true"></div></div>
   <div class="links">
     <a href="https://github.com/Murtuzasaifee/how-ai-works">GitHub</a>
     <button type="button" id="theme">Switch theme</button>
@@ -108,16 +137,14 @@ small{display:block;margin-top:10px;font-size:.83rem;color:var(--faint)}
   </div>
 </aside>
 <main>
-  <h1 id="heading">All explainers</h1>
-  <p class="lede">Visual, step-by-step explainers. New to this? Read them in order.</p>
-  <figure class="demo" id="demo">
-    <div>
-      <h2>A model writes one token at a time</h2>
-      <ul id="sentence"></ul>
-      <figcaption>Score the candidates, pick one, repeat. Numbers are illustrative.
-        <button type="button" id="replay">Replay</button> or see <a href="explainers/kv-cache.html">how models make this fast</a>.</figcaption>
-    </div>
-    <ul id="odds" aria-hidden="true"></ul>
+  <h1 id="heading">A language model, opened up.</h1>
+  <p class="lede" id="lede">Every part of this drawing is a visual explainer. Click the part you are curious about, or read all {{count}} in order.</p>
+  <figure class="machine" id="machine">
+{{map}}
+    <figcaption class="readout">
+      <div id="readout"><strong>From words to the next word</strong>Point at a part to see what it does.</div>
+      <button type="button" id="run">Run the model</button>
+    </figcaption>
   </figure>
 {{cards}}
   <p id="empty" role="status" hidden>No explainer matches. Clear the search or choose All topics.</p>
@@ -131,49 +158,10 @@ small{display:block;margin-top:10px;font-size:.83rem;color:var(--faint)}
     try { localStorage.setItem('theme', root.dataset.theme); } catch {}
   });
 
-  // Illustrative next-token demo. Plays once; Replay runs it again.
-  const prompt = ['The', 'cat'];
-  const steps = [
-    [['sat', 62], ['is', 23], ['ran', 15]],
-    [['on', 71], ['down', 19], ['by', 10]],
-    [['the', 68], ['a', 24], ['its', 8]],
-    [['mat', 57], ['sofa', 27], ['floor', 16]],
-  ];
-  const sentence = document.getElementById('sentence');
-  const odds = document.getElementById('odds');
-  const element = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
-  const showOdds = choices => odds.replaceChildren(...choices.map(([word, percent]) => {
-    const row = element('li', '');
-    const bar = element('i', '');
-    bar.style.setProperty('--w', `${percent}%`);
-    row.append(element('span', word), bar, element('span', `${percent}%`));
-    return row;
-  }));
-  let timers = [];
-  const play = () => {
-    timers.forEach(clearTimeout);
-    timers = [];
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      sentence.replaceChildren(...[...prompt, ...steps.map(s => s[0][0])].map(word => element('li', word)));
-      showOdds(steps.at(-1));
-      return;
-    }
-    sentence.replaceChildren(...prompt.map(word => element('li', word)));
-    showOdds(steps[0]);
-    steps.forEach((choices, i) => {
-      timers.push(setTimeout(() => showOdds(choices), 1300 * i + 400));
-      timers.push(setTimeout(() => {
-        sentence.querySelector('.picked')?.classList.remove('picked');
-        sentence.append(element('li', choices[0][0], 'picked'));
-      }, 1300 * i + 1200));
-    });
-  };
-  document.getElementById('replay').addEventListener('click', play);
-  play();
-
   const cards = [...document.querySelectorAll('.card')];
   const buttons = [...document.querySelectorAll('#filters button')];
   const search = document.getElementById('search');
+  const title = document.getElementById('heading').textContent;
   let topic = '';
   const apply = () => {
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -184,8 +172,10 @@ small{display:block;margin-top:10px;font-size:.83rem;color:var(--faint)}
       shown += match;
     }
     for (const part of document.querySelectorAll('.part')) part.hidden = !part.querySelector('.card:not([hidden])');
-    document.getElementById('demo').hidden = Boolean(topic || words.length);
-    document.getElementById('heading').textContent = topic || 'All explainers';
+    const filtered = Boolean(topic || words.length);
+    document.getElementById('machine').hidden = filtered;
+    document.getElementById('lede').hidden = filtered;
+    document.getElementById('heading').textContent = topic || (words.length ? 'Search results' : title);
     document.getElementById('empty').hidden = shown > 0;
   };
   search.addEventListener('input', apply);
@@ -194,6 +184,69 @@ small{display:block;margin-top:10px;font-size:.83rem;color:var(--faint)}
     buttons.forEach(b => b.setAttribute('aria-pressed', b === button));
     apply();
   }));
+
+  // The drawing: pointing at a part describes it; "Run the model" walks through them in order.
+  const machine = document.getElementById('machine');
+  const readout = document.getElementById('readout');
+  const idle = [...readout.childNodes];
+  const bySlug = new Map(cards.map(card => [card.dataset.slug, card]));
+  const describe = slug => {
+    const card = bySlug.get(slug);
+    const name = document.createElement('strong');
+    name.textContent = `${card.querySelector('.step').textContent}. ${card.querySelector('h3').textContent}`;
+    readout.replaceChildren(name, card.querySelector('p').textContent);
+  };
+  const stops = [...machine.querySelectorAll('a.stop')];
+  let timers = [];
+  const light = slug => stops.forEach(stop => stop.classList.toggle('live', stop.dataset.slug === slug));
+  const stopRun = () => {
+    timers.forEach(clearTimeout);
+    timers = [];
+    light(null);
+    machine.classList.remove('running');
+  };
+  for (const stop of stops) {
+    const show = () => { stopRun(); describe(stop.dataset.slug); };
+    stop.addEventListener('pointerenter', show);
+    stop.addEventListener('focus', show);
+    stop.addEventListener('pointerleave', () => readout.replaceChildren(...idle));
+    stop.addEventListener('blur', () => readout.replaceChildren(...idle));
+  }
+  const route = ['tokenization-bpe', 'rope', 'llm-anatomy', 'flash-attention', 'attention-heads', 'kv-cache', 'paged-attention']
+    .filter(slug => bySlug.has(slug));
+  document.getElementById('run').addEventListener('click', () => {
+    stopRun();
+    machine.classList.add('running');
+    route.forEach((slug, i) => timers.push(setTimeout(() => { light(slug); describe(slug); }, i * 1600)));
+    timers.push(setTimeout(() => { stopRun(); readout.replaceChildren(...idle); }, route.length * 1600));
+  });
+
+  // Reading progress, kept only in this browser.
+  let opened = new Set();
+  const showProgress = () => {
+    try { opened = new Set(JSON.parse(localStorage.getItem('opened')) || []); } catch {}
+    cards.forEach(card => card.classList.toggle('opened', opened.has(card.dataset.slug)));
+    const done = cards.filter(card => opened.has(card.dataset.slug)).length;
+    const box = document.getElementById('progress');
+    box.hidden = !done;
+    box.firstElementChild.textContent = `You have opened ${done} of ${cards.length}`;
+    box.lastElementChild.replaceChildren(...cards.map(card => {
+      const mark = document.createElement('i');
+      mark.className = opened.has(card.dataset.slug) ? 'on' : '';
+      return mark;
+    }));
+  };
+  const remember = event => {
+    const link = event.target.closest('main a[href^="explainers/"]');
+    const slug = link && link.closest('[data-slug]').dataset.slug;
+    if (!slug || event.button > 1) return;
+    opened.add(slug);
+    try { localStorage.setItem('opened', JSON.stringify([...opened])); } catch {}
+    showProgress();
+  };
+  document.addEventListener('click', remember);
+  document.addEventListener('auxclick', remember);
+  addEventListener('pageshow', showProgress);
 })();
 </script>
 </body>

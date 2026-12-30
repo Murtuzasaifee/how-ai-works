@@ -28,6 +28,7 @@ class Explainer:
     description: str
     tags: tuple[str, ...]
     published: date
+    scenes: int
 
 
 @dataclass(frozen=True)
@@ -82,7 +83,8 @@ def load(path: Path) -> Explainer:
         published = date.fromisoformat(raw_date)
     except ValueError:
         raise BuildError(f"{path.name}: explainer:date must be YYYY-MM-DD, got {raw_date!r}") from None
-    return Explainer(path.stem, title, description, tags, published)
+    scenes = len(re.findall(r'<section[^>]*class="slide\b', text))
+    return Explainer(path.stem, title, description, tags, published, scenes)
 
 
 def _href(item: Explainer) -> str:
@@ -115,19 +117,15 @@ def _cover(root: Path, item: Explainer) -> str:
 
 def _card(root: Path, item: Explainer, number: int) -> str:
     search = " ".join((item.title, item.description, *item.tags)).lower()
-    topics = ", ".join(item.tags)
+    scenes = f"<span>{item.scenes} scenes</span>" if item.scenes else ""
     return (
-        f'<li class="card" data-search="{escape(search)}" data-tags="{escape("|".join(item.tags))}">'
+        f'<li class="card" data-slug="{escape(item.slug)}" data-search="{escape(search)}" '
+        f'data-tags="{escape("|".join(item.tags))}"><span class="step">{number}</span>'
         f'<div class="art">{_cover(root, item)}</div>'
-        f'<div><h3><a href="{_href(item)}">{number}. {escape(item.title)}</a></h3>'
+        f'<div><h3><a href="{_href(item)}">{escape(item.title)}</a></h3>'
         f"<p>{escape(item.description)}</p>"
-        f'<small>{escape(topics)}, <time datetime="{item.published.isoformat()}">{item.published:%B %Y}</time></small>'
-        '<span class="read" aria-hidden="true">Start reading</span></div></li>'
+        f"<small>{scenes}<span>{escape(', '.join(item.tags))}</span></small></div></li>"
     )
-
-
-def _cell(text: str) -> str:
-    return " ".join(text.split()).replace("<", "&lt;").replace("|", "\\|")
 
 
 def _sections(root: Path, items: list[Explainer]) -> list[Section]:
@@ -166,15 +164,40 @@ def _render(root: Path, sections: list[Section]) -> str:
     return "\n".join(blocks)
 
 
-def _table(sections: list[Section]) -> str:
+def _table(root: Path, sections: list[Section]) -> str:
+    """README listing. HTML tables, because Markdown ones cannot size the pictures."""
     blocks, number = [], 0
     for section in sections:
-        rows = [f"### {_cell(section.title)}", "", "| # | Explainer | What you will learn |", "|---|---|---|"]
+        rows = []
         for item in section.explainers:
             number += 1
-            rows.append(f"| {number} | [{_cell(item.title)}]({SITE_URL}{_href(item)}) | {_cell(item.description)} |")
-        blocks.append("\n".join(rows))
+            url, title = f"{SITE_URL}{_href(item)}", escape(item.title)
+            preview = f"assets/preview-{item.slug}.png"
+            picture = (
+                f'<a href="{url}"><img src="{quote(preview)}" alt="{title}" width="340"></a>'
+                if (root / preview).is_file()
+                else ""
+            )
+            scenes = f"<br><br><sub>{item.scenes} scenes</sub>" if item.scenes else ""
+            rows.append(
+                f'<tr><td width="360">{picture}</td>\n'
+                f'<td><b>{number}. <a href="{url}">{title}</a></b><br><br>{escape(item.description)}{scenes}</td></tr>'
+            )
+        body = "\n".join(rows)
+        blocks.append(f"### {escape(section.title)}\n\n{escape(section.summary)}\n\n<table>\n{body}\n</table>")
     return "\n\n".join(blocks)
+
+
+def _fill_map(text: str, items: list[Explainer]) -> str:
+    """Resolve {{n:slug}} and {{title:slug}} so the drawing follows the reading order."""
+    known = {item.slug: (str(number), escape(item.title)) for number, item in enumerate(items, 1)}
+
+    def value(match: re.Match[str]) -> str:
+        if match[2] not in known:
+            raise BuildError(f"site/map.svg: unknown explainer {match[2]!r}")
+        return known[match[2]][match[1] == "title"]
+
+    return re.sub(r"\{\{(n|title):([^}]+)\}\}", value, text)
 
 
 def build(root: Path) -> list[Explainer]:
@@ -198,11 +221,13 @@ def build(root: Path) -> list[Explainer]:
         ),
         "cards": _render(root, sections),
     }
+    map_path = root / "site/map.svg"
+    values["map"] = _fill_map(map_path.read_text(encoding="utf-8"), items) if map_path.is_file() else ""
     template = (root / "site/template.html").read_text(encoding="utf-8")
-    index = re.sub(r"\{\{(count|filters|cards)\}\}", lambda m: values[m[1]], template)
+    index = re.sub(r"\{\{(count|filters|cards|map)\}\}", lambda m: values[m[1]], template)
 
     (root / "index.html").write_text(index, encoding="utf-8")
-    readme_path.write_text(f"{before}{START}\n{_table(sections)}\n{END}{after}", encoding="utf-8")
+    readme_path.write_text(f"{before}{START}\n{_table(root, sections)}\n{END}{after}", encoding="utf-8")
     return items
 
 
