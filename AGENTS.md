@@ -6,8 +6,8 @@ https://murtuzasaifee.github.io/how-ai-works/.
 ## Add an explainer
 
 1. Create `explainers/<slug>.html`. Use lowercase words and hyphens; the slug is the public URL.
-2. Keep the page self-contained: inline its CSS, JavaScript and images. Only `index.html` and
-   `explainers/` are published, so links to other repo folders break. Web fonts from a CDN are fine.
+2. Keep the page self-contained: inline its CSS, JavaScript and images. Only what the build
+   puts in `_site/` is published, so links to other repo folders break. Web fonts from a CDN are fine.
 3. Add these inside `<head>`. All four are required:
 
    ```html
@@ -30,29 +30,37 @@ https://murtuzasaifee.github.io/how-ai-works/.
    ```bash
    python3 scripts/build.py
    python3 -m unittest discover -s tests
-   python3 -m http.server 8000
+   python3 -m http.server 8000 --directory _site
    ```
 
 7. Add a 1200×675 screenshot of the title slide as `assets/preview-<slug>.png`. The build puts it in
-   the README.
+   the README and uses it as the picture for shared links.
    If the topic is a part of a language model, also give it a place in the drawing, `site/map.svg`:
    a `<g id="map-...">` in `<defs>`, then an `<a class="stop">` in both the `wide` and `tall` versions.
    Use `{{n:<slug>}}` and `{{title:<slug>}}` so numbers follow `site/sections.json`, and add the slug
    to `route` in `site/template.html`.
-8. Check the card on the home page and click through the new explainer, at desktop and phone width.
-9. Commit the explainer, its cover, its preview image, `site/sections.json`, `index.html` and `README.md` together. Pushing to `master` deploys.
+8. Add the new terms to `site/glossary.json`: term, a definition in one or two plain sentences, and the
+   slug of the explainer that covers it.
+9. Check the card on the home page and click through the new explainer, at desktop and phone width.
+10. Commit the explainer, its cover, its preview image, `site/sections.json`, `site/glossary.json`,
+   `index.html`, `glossary.html` and `README.md` together. Pushing to `master` deploys.
 
 ## Rules
 
 - When replacing an existing explainer with a new version, keep its three `<meta>` tags and retake
   its preview image.
 - `README.md` is public-facing. Keep contributor and setup instructions here, not there.
-- `index.html` and the listing between the `explainers:start` / `explainers:end` markers in `README.md`
-  are generated. Never edit them by hand; edit `site/template.html` or `scripts/build.py`, then build.
+- The build writes the published site to `_site/` (not committed). There it adds to every explainer the
+  "All explainers" and "Next" links and the tags for link previews. Do not put these in the source files.
+- `site/base.css` holds the colors and sidebar shared by the home page and the glossary.
+- `index.html`, `glossary.html` and the listing between the `explainers:start` / `explainers:end` markers in `README.md`
+  are generated. Never edit them by hand; edit `site/template.html`, `site/glossary.html`,
+  `site/glossary.json` or `scripts/build.py`, then build.
 - The build script uses the Python standard library only (3.11 or newer). Add a test in `tests/`
   for any change to it.
 - The landing page is a sidebar plus one large drawing of a language model whose parts link to the
   explainers. Neutral surfaces, one dark red accent, IBM Plex Sans. Do not restyle it unless asked.
 - `assets/banner-light.svg` and `assets/banner-dark.svg` show the same drawing in the README. Update
-  both when the drawing changes.
+  both when the drawing changes, and retake `assets/share.png` (1200×630, the light banner), the picture
+  for shared links to the home page.
 - `docs/` holds local planning notes. Do not commit it.

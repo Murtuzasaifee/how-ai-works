@@ -9,6 +9,7 @@ from build import BuildError, build, load  # noqa: E402
 
 README = "intro\n<!-- explainers:start -->\nold\n<!-- explainers:end -->\noutro\n"
 TEMPLATE = "{{count}}|{{filters}}|{{cards}}"
+RAIL = '<nav id="rail" aria-label="x"><button>1</button></nav>'
 
 
 def page(title="T", description="D", tags="a", date="2026-01-02", pad=""):
@@ -28,7 +29,18 @@ class BuildTest(unittest.TestCase):
         (self.root / "explainers").mkdir()
         (self.root / "site").mkdir()
         (self.root / "site/template.html").write_text(TEMPLATE)
+        (self.root / "site/base.css").write_text("body{}")
+        (self.root / "site/glossary.html").write_text("{{count}}|{{terms}}")
+        self.glossary()
         (self.root / "README.md").write_text(README)
+
+    def glossary(self, *terms):
+        (self.root / "site/glossary.json").write_text(
+            json.dumps([{"term": t, "definition": d, "explainer": e} for t, d, e in terms])
+        )
+
+    def published(self, slug):
+        return (self.root / "_site/explainers" / f"{slug}.html").read_text()
 
     def add(self, name, html):
         path = self.root / "explainers" / name
@@ -126,6 +138,64 @@ class BuildTest(unittest.TestCase):
             build(self.root)
         self.assertFalse((self.root / "index.html").exists())
         self.assertEqual((self.root / "README.md").read_text(), "no markers")
+
+    def test_published_pages_link_home_and_to_the_next_in_reading_order(self):
+        source = page(title="A") + RAIL
+        self.add("a.html", source)
+        self.add("b.html", page(title="KV &amp; Cache · Deep Dive") + RAIL)
+        self.sections(("All", ["b", "a"]))
+        build(self.root)
+        first, last = self.published("b"), self.published("a")
+        self.assertIn('href="a.html"><span>Next: A</span>', first)
+        self.assertIn('href="../index.html"', first)
+        self.assertLess(first.index('id="rail"'), first.index("site-home"))
+        self.assertNotIn("Next:", last)
+        self.assertIn('href="../glossary.html"', last)
+        self.assertEqual((self.root / "explainers/a.html").read_text(), source)
+        self.sections(("All", ["a", "b"]))
+        build(self.root)
+        self.assertIn("Next: KV &amp; Cache</span>", self.published("a"))
+
+    def test_page_without_rail_gets_its_own_bar(self):
+        self.add("a.html", page())
+        build(self.root)
+        self.assertIn('<nav class="site-bar"', self.published("a"))
+
+    def test_share_tags_are_escaped_and_use_the_preview_when_present(self):
+        self.add("a.html", page(title="A &quot;B&quot;").replace("</head>", ""))
+        build(self.root)
+        self.assertIn('og:title" content="A &quot;B&quot;"', self.published("a"))
+        self.assertNotIn("og:image", self.published("a"))
+        (self.root / "assets").mkdir()
+        (self.root / "assets/preview-a.png").write_bytes(b"png")
+        build(self.root)
+        self.assertIn('og:image" content="https://murtuzasaifee.github.io/how-ai-works/assets/preview-a.png"', self.published("a"))
+        self.assertTrue((self.root / "_site/assets/preview-a.png").is_file())
+
+    def test_removed_explainer_leaves_the_site(self):
+        self.add("a.html", page())
+        path = self.add("b.html", page())
+        build(self.root)
+        path.unlink()
+        self.sections(("All", ["a"]))
+        build(self.root)
+        self.assertFalse((self.root / "_site/explainers/b.html").exists())
+
+    def test_glossary_is_sorted_escaped_and_linked(self):
+        self.add("a.html", page(title="A"))
+        self.glossary(("token", "x < y", "a"), ("Head (x)", "d", "a"))
+        build(self.root)
+        html = (self.root / "glossary.html").read_text()
+        self.assertLess(html.index('id="head"'), html.index('id="token"'))
+        self.assertIn("x &lt; y", html)
+        self.assertIn('href="explainers/a.html"', html)
+
+    def test_glossary_rejects_unknown_explainers_and_duplicates(self):
+        self.add("a.html", page())
+        for terms, message in (([("T", "d", "ghost")], "ghost"), ([("T", "d", "a"), ("t", "d", "a")], "twice")):
+            self.glossary(*terms)
+            with self.assertRaisesRegex(BuildError, f"glossary.json.*{message}"):
+                build(self.root)
 
 
 if __name__ == "__main__":

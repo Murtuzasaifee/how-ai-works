@@ -10,33 +10,19 @@
 <meta property="og:description" content="A language model, opened up. Click any part to see how it works.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://murtuzasaifee.github.io/how-ai-works/">
+<meta property="og:image" content="https://murtuzasaifee.github.io/how-ai-works/assets/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Drawing of a language model with its parts labelled">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%239D2B25'/%3E%3Cpath d='M8 9h6v14H8z' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M18 8h7v16h-7z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wdth,wght@85..100,400..600&display=swap" rel="stylesheet">
 <script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
 <style>
-:root{--bg:#fff;--side:#F6F6F7;--active:#E9E9EC;--ink:#1B1D21;--soft:#52555C;--faint:#6B6E76;--line:#E4E4E7;--accent:#9D2B25;--on-accent:#fff;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#151619;--side:#1B1C20;--active:#292B30;--ink:#ECECEE;--soft:#B4B6BD;--faint:#8F929A;--line:#2D2F35;--accent:#E0736C;--on-accent:#151619;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#151619;--side:#1B1C20;--active:#292B30;--ink:#ECECEE;--soft:#B4B6BD;--faint:#8F929A;--line:#2D2F35;--accent:#E0736C;--on-accent:#151619;color-scheme:dark}
-*{box-sizing:border-box;margin:0;padding:0}
-body{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh;background:var(--bg);color:var(--ink);font:400 .95rem/1.6 "IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-ul{list-style:none}
-a{color:inherit}
-button,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-aside{background:var(--side);border-right:1px solid var(--line);padding:32px 24px;display:flex;flex-direction:column;gap:26px;position:sticky;top:0;height:100vh;overflow-y:auto}
-.brand{font-size:1.1rem;font-weight:600}
-#search{width:100%;padding:8px 12px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
-#filters button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:6px 10px;background:none;border:0;border-radius:6px;color:var(--soft);cursor:pointer}
-#filters button:hover{color:var(--ink)}
-#filters button[aria-pressed=true]{background:var(--active);color:var(--ink);font-weight:500}
-.links{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:.88rem;color:var(--faint)}
-.links a{text-decoration:none}
-.links a:hover{color:var(--ink);text-decoration:underline}
-#theme{background:none;border:0;padding:0;cursor:pointer;color:inherit}
-#theme:hover{color:var(--ink)}
-main{padding:52px clamp(20px,5vw,64px) 80px;max-width:1040px;width:100%}
+{{base}}
+main{padding:52px clamp(20px,5vw,64px) 80px;max-width:1240px;width:100%}
 h1{font-size:clamp(2.3rem,5.2vw,3.9rem);line-height:1.04;font-weight:600;font-stretch:85%;letter-spacing:-.025em}
 .lede{color:var(--soft);margin:14px 0 40px;font-size:1.1rem;max-width:56ch}
 [hidden]{display:none!important}
@@ -57,14 +43,14 @@ h1{font-size:clamp(2.3rem,5.2vw,3.9rem);line-height:1.04;font-weight:600;font-st
 .wire,.flow{fill:none;stroke:var(--faint);stroke-width:1.2}
 .shelf{fill:none;stroke:var(--faint);stroke-width:1.2;stroke-dasharray:5 5}
 .dot{fill:var(--part);transition:fill .2s}
-.num{fill:var(--bg);font-size:12.5px;font-weight:600;text-anchor:middle}
-.lbl{fill:var(--part);font-size:15px;font-weight:600;transition:fill .2s}
-.w,.wf{fill:var(--ink);font-size:14px;text-anchor:middle}
+.num{fill:var(--bg);font-size:13px;font-weight:600;text-anchor:middle}
+.lbl{fill:var(--part);font-size:16px;font-weight:600;transition:fill .2s}
+.w,.wf{fill:var(--ink);font-size:15px;text-anchor:middle}
 .wf{fill:var(--on-accent)}
-.note{fill:var(--faint);font-size:13px}
+.note{fill:var(--faint);font-size:14px}
 .running .out{opacity:0}
 .out{transition:opacity .4s}
-.readout{position:absolute;left:0;bottom:0;width:27%;font-size:.88rem;line-height:1.5;color:var(--soft)}
+.readout{position:absolute;left:0;bottom:0;width:31%;font-size:.88rem;line-height:1.5;color:var(--soft)}
 .readout strong{display:block;color:var(--ink);font-size:.98rem;line-height:1.35;margin-bottom:4px}
 #run{margin-top:10px;padding:5px 12px;background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer}
 #run:hover{border-color:var(--accent);color:var(--accent)}
@@ -102,11 +88,8 @@ small span:first-child:not(:last-child){color:var(--ink);font-weight:500}
 #empty{color:var(--faint);padding:24px 0}
 @media (max-width:1000px){.readout{position:static;width:auto;margin-top:20px;max-width:60ch;min-height:6.5em}}
 @media (max-width:760px){
-  body{display:block}
-  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:22px 20px;gap:16px}
   #filters{display:flex;flex-wrap:wrap;gap:6px}
   #filters button{width:auto;border:1px solid var(--line)}
-  .links{flex-direction:row;gap:20px}
   main{padding:36px 20px 56px}
   .map.wide{display:none}
   .map.tall{display:block;max-width:440px;margin-inline:auto}
@@ -131,6 +114,7 @@ small span:first-child:not(:last-child){color:var(--ink);font-weight:500}
   </nav>
   <div id="progress" hidden><span></span><div aria-hidden="true"></div></div>
   <div class="links">
+    <a href="glossary.html">Glossary</a>
     <a href="https://github.com/Murtuzasaifee/how-ai-works">GitHub</a>
     <button type="button" id="theme">Switch theme</button>
     <span>Made by Murtuza Saifee</span>
@@ -212,16 +196,16 @@ small span:first-child:not(:last-child){color:var(--ink);font-weight:500}
     stop.addEventListener('pointerleave', () => readout.replaceChildren(...idle));
     stop.addEventListener('blur', () => readout.replaceChildren(...idle));
   }
-  const route = ['tokenization-bpe', 'rope', 'llm-anatomy', 'flash-attention', 'attention-heads', 'kv-cache', 'paged-attention']
+  const route = ['tokenization-bpe', 'embeddings', 'rope', 'llm-anatomy', 'attention', 'attention-heads', 'feed-forward', 'flash-attention', 'kv-cache', 'paged-attention', 'sampling']
     .filter(slug => bySlug.has(slug));
   document.getElementById('run').addEventListener('click', () => {
     stopRun();
     machine.classList.add('running');
-    route.forEach((slug, i) => timers.push(setTimeout(() => { light(slug); describe(slug); }, i * 1600)));
-    timers.push(setTimeout(() => { stopRun(); readout.replaceChildren(...idle); }, route.length * 1600));
+    route.forEach((slug, i) => timers.push(setTimeout(() => { light(slug); describe(slug); }, i * 1400)));
+    timers.push(setTimeout(() => { stopRun(); readout.replaceChildren(...idle); }, route.length * 1400));
   });
 
-  // Reading progress, kept only in this browser.
+  // Reading progress, kept only in this browser. Each published explainer records itself as opened.
   let opened = new Set();
   const showProgress = () => {
     try { opened = new Set(JSON.parse(localStorage.getItem('opened')) || []); } catch {}
@@ -236,16 +220,6 @@ small span:first-child:not(:last-child){color:var(--ink);font-weight:500}
       return mark;
     }));
   };
-  const remember = event => {
-    const link = event.target.closest('main a[href^="explainers/"]');
-    const slug = link && link.closest('[data-slug]').dataset.slug;
-    if (!slug || event.button > 1) return;
-    opened.add(slug);
-    try { localStorage.setItem('opened', JSON.stringify([...opened])); } catch {}
-    showProgress();
-  };
-  document.addEventListener('click', remember);
-  document.addEventListener('auxclick', remember);
   addEventListener('pageshow', showProgress);
 })();
 </script>

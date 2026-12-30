@@ -1,7 +1,8 @@
-"""Generate index.html and the README table from the pages in explainers/."""
+"""Generate index.html, glossary.html and the README listing, and assemble the site in _site/."""
 
 import json
 import re
+import shutil
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -15,6 +16,19 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE_URL = "https://murtuzasaifee.github.io/how-ai-works/"
 START, END = "<!-- explainers:start -->", "<!-- explainers:end -->"
 COVER_WIDTH, COVER_ROWS, PIECE = 400, 3, 4
+# Colors come from the deck's own rail variables. On an upright phone the rail is full, so the links go to the top.
+LINK_STYLE = """
+.site-home,.site-next{position:absolute;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;min-height:40px;max-width:28vw;color:var(--railInk,inherit);font-size:14px;line-height:1.2;text-decoration:none;white-space:nowrap}
+.site-home{left:20px}.site-next{right:20px}
+.site-home span,.site-next span{overflow:hidden;text-overflow:ellipsis}
+.site-home::before{content:"\\2039"/"";font-size:22px}.site-next::after{content:"\\203A"/"";font-size:22px}
+.site-home:hover span,.site-next:hover span{text-decoration:underline}
+.site-home:focus-visible,.site-next:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:4px}
+.site-bar{position:fixed;inset:auto 0 0;height:48px;background:Canvas;color:CanvasText;border-top:1px solid GrayText;font-family:system-ui,sans-serif;z-index:9}
+@media (max-width:900px){#dots{display:none}.site-home,.site-next{max-width:26vw;font-size:12px;white-space:normal}}
+@media (max-width:900px) and (orientation:portrait){#rail .site-home,#rail .site-next{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));transform:none;max-width:46vw;font-size:14px}}
+@media print{.site-bar{display:none}}
+"""
 
 
 class BuildError(Exception):
@@ -29,6 +43,11 @@ class Explainer:
     tags: tuple[str, ...]
     published: date
     scenes: int
+
+    @property
+    def name(self) -> str:
+        """The title without its suffix: "KV Cache · Deep Dive" becomes "KV Cache"."""
+        return re.split(r" · |: | Explained$", self.title)[0]
 
 
 @dataclass(frozen=True)
@@ -47,7 +66,7 @@ class _HeadParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "title":
-            self._in_title = True
+            self._in_title = not self.title  # later ones belong to inline SVGs
         elif tag == "meta":
             values = dict(attrs)
             if values.get("name"):
@@ -200,6 +219,99 @@ def _fill_map(text: str, items: list[Explainer]) -> str:
     return re.sub(r"\{\{(n|title):([^}]+)\}\}", value, text)
 
 
+def _fill(template: Path, values: dict[str, str]) -> str:
+    pattern = r"\{\{(" + "|".join(values) + r")\}\}"
+    return re.sub(pattern, lambda match: values[match[1]], template.read_text(encoding="utf-8"))
+
+
+def _glossary(root: Path, items: list[Explainer]) -> dict[str, str]:
+    """Fill values for site/glossary.html."""
+    terms = json.loads((root / "site/glossary.json").read_text(encoding="utf-8"))
+    by_slug = {item.slug: item for item in items}
+    rows, anchors = [], set()
+    for entry in sorted(terms, key=lambda entry: entry["term"].lower()):
+        term, item = entry["term"], by_slug.get(entry["explainer"])
+        if item is None:
+            raise BuildError(f"site/glossary.json: {term!r} names unknown explainer {entry['explainer']!r}")
+        anchor = re.sub(r"[^a-z0-9]+", "-", term.split(" (")[0].lower()).strip("-")
+        if anchor in anchors:
+            raise BuildError(f"site/glossary.json: {term!r} is listed twice")
+        anchors.add(anchor)
+        rows.append(
+            f'<div class="term" id="{anchor}"><dt>{escape(term)}</dt><dd>{escape(entry["definition"])}<br>'
+            f'<a href="{_href(item)}">See it in {escape(item.name)}</a></dd></div>'
+        )
+    return {"count": str(len(rows)), "terms": "\n".join(rows)}
+
+
+def _share_tags(root: Path, item: Explainer) -> str:
+    """Link preview tags, so a shared link shows the title slide."""
+    tags = {
+        "og:type": "article",
+        "og:site_name": "How AI Works",
+        "og:title": item.title,
+        "og:description": item.description,
+        "og:url": f"{SITE_URL}{_href(item)}",
+    }
+    preview = f"assets/preview-{item.slug}.png"
+    if (root / preview).is_file():
+        tags |= {
+            "og:image": f"{SITE_URL}{quote(preview)}",
+            "og:image:width": "1200",
+            "og:image:height": "675",
+            "og:image:alt": f"Title slide of {item.title}",
+        }
+    lines = [f'<meta property="{name}" content="{escape(value)}">' for name, value in tags.items()]
+    return "\n".join([*lines, '<meta name="twitter:card" content="summary_large_image">', ""])
+
+
+def _links(item: Explainer, following: Explainer | None) -> str:
+    """Links home and onward, plus the script that records the explainer as opened."""
+    onward = (
+        f'<a class="site-next" href="{quote(following.slug)}.html"><span>Next: {escape(following.name)}</span></a>'
+        if following
+        else '<a class="site-next" href="../glossary.html"><span>Glossary</span></a>'
+    )
+    slug = json.dumps(item.slug)
+    return (
+        f'<a class="site-home" href="../index.html"><span>All explainers</span></a>{onward}<style>{LINK_STYLE}</style>'
+        "<script>try{const o=new Set(JSON.parse(localStorage.getItem('opened'))||[]);"
+        f"o.add({slug});localStorage.setItem('opened',JSON.stringify([...o]))}}catch{{}}"
+        # A deck with an unclosed <div> has its rail inside the slide, dark on dark. Lift it out.
+        "addEventListener('DOMContentLoaded',()=>{const r=document.querySelector('#stage #rail');r&&document.body.append(r)})</script>"
+    )
+
+
+def _published_page(root: Path, item: Explainer, following: Explainer | None) -> str:
+    """The explainer as it goes online. The file in explainers/ is never changed."""
+    text = (root / "explainers" / f"{item.slug}.html").read_text(encoding="utf-8")
+    # load() guarantees a title; </head> is optional in HTML and some decks leave it out.
+    title_end = re.search(r"</title\s*>", text, re.IGNORECASE).end()
+    text = f"{text[:title_end]}\n{_share_tags(root, item)}{text[title_end:]}"
+    links = _links(item, following)
+    rail = re.search(r'<nav id="rail"[^>]*>', text)
+    if rail:
+        return text[: rail.end()] + links + text[rail.end() :]
+    return f'{text}\n<nav class="site-bar" aria-label="Site">{links}</nav>\n'
+
+
+def _publish(root: Path, items: list[Explainer]) -> None:
+    site = root / "_site"
+    pages = {
+        item.slug: _published_page(root, item, following)
+        for item, following in zip(items, [*items[1:], None], strict=True)
+    }
+    shutil.rmtree(site, ignore_errors=True)
+    (site / "explainers").mkdir(parents=True)
+    (site / "assets").mkdir()
+    for slug, page in pages.items():
+        (site / "explainers" / f"{slug}.html").write_text(page, encoding="utf-8")
+    for name in ("index.html", "glossary.html"):
+        shutil.copy(root / name, site / name)
+    for image in (root / "assets").glob("*.png"):
+        shutil.copy(image, site / "assets" / image.name)
+
+
 def build(root: Path) -> list[Explainer]:
     items = [load(path) for path in sorted((root / "explainers").glob("*.html"))]
     sections = _sections(root, items)
@@ -223,11 +335,14 @@ def build(root: Path) -> list[Explainer]:
     }
     map_path = root / "site/map.svg"
     values["map"] = _fill_map(map_path.read_text(encoding="utf-8"), items) if map_path.is_file() else ""
-    template = (root / "site/template.html").read_text(encoding="utf-8")
-    index = re.sub(r"\{\{(count|filters|cards|map)\}\}", lambda m: values[m[1]], template)
+    base = (root / "site/base.css").read_text(encoding="utf-8").strip()
+    index = _fill(root / "site/template.html", {**values, "base": base})
+    glossary = _fill(root / "site/glossary.html", {**_glossary(root, items), "base": base})
 
     (root / "index.html").write_text(index, encoding="utf-8")
+    (root / "glossary.html").write_text(glossary, encoding="utf-8")
     readme_path.write_text(f"{before}{START}\n{_table(root, sections)}\n{END}{after}", encoding="utf-8")
+    _publish(root, items)
     return items
 
 
@@ -236,4 +351,4 @@ if __name__ == "__main__":
         built = build(ROOT)
     except BuildError as error:
         sys.exit(f"build failed: {error}")
-    print(f"built index.html and README.md from {len(built)} explainers")
+    print(f"built index.html, glossary.html, README.md and _site/ from {len(built)} explainers")

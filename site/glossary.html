@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- Generated into glossary.html by scripts/build.py. Edit site/glossary.html or site/glossary.json. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary · How AI Works</title>
+<meta name="description" content="{{count}} terms from AI and language models in plain words, each linked to a visual explainer.">
+<meta property="og:title" content="Glossary · How AI Works">
+<meta property="og:description" content="{{count}} terms from AI and language models in plain words, each linked to a visual explainer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://murtuzasaifee.github.io/how-ai-works/glossary.html">
+<meta property="og:image" content="https://murtuzasaifee.github.io/how-ai-works/assets/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%239D2B25'/%3E%3Cpath d='M8 9h6v14H8z' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M18 8h7v16h-7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wdth,wght@85..100,400..600&display=swap" rel="stylesheet">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<style>
+{{base}}
+.brand a{text-decoration:none}
+main{padding:52px clamp(20px,5vw,64px) 80px;max-width:960px;width:100%}
+h1{font-size:clamp(2.3rem,5.2vw,3.9rem);line-height:1.04;font-weight:600;font-stretch:85%;letter-spacing:-.025em}
+.lede{color:var(--soft);margin:14px 0 32px;font-size:1.1rem;max-width:56ch}
+.term{display:grid;grid-template-columns:240px minmax(0,1fr);gap:4px 32px;padding:18px 0;border-top:1px solid var(--line);scroll-margin-top:16px}
+.term:target dt{color:var(--accent)}
+dt{font-size:1.05rem;line-height:1.4;font-weight:600}
+dd{color:var(--soft);max-width:60ch}
+dd a{display:inline-block;margin-top:4px;font-size:.88rem;color:var(--accent);text-decoration:none}
+dd a:hover{text-decoration:underline}
+[hidden]{display:none!important}
+#empty{color:var(--faint);padding:24px 0}
+@media (max-width:760px){main{padding:36px 20px 56px}.term{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<aside>
+  <p class="brand"><a href="index.html">How AI Works</a></p>
+  <input type="search" id="search" placeholder="Search terms" aria-label="Search terms">
+  <div class="links">
+    <a href="index.html">All explainers</a>
+    <a href="https://github.com/Murtuzasaifee/how-ai-works">GitHub</a>
+    <button type="button" id="theme">Switch theme</button>
+    <span>Made by Murtuza Saifee</span>
+  </div>
+</aside>
+<main>
+  <h1>Glossary</h1>
+  <p class="lede">{{count}} terms in plain words. Each one links to the explainer that shows how it works.</p>
+  <dl>
+{{terms}}
+  </dl>
+  <p id="empty" role="status" hidden>No term matches. Try a shorter word.</p>
+</main>
+<script>
+(() => {
+  const root = document.documentElement;
+  document.getElementById('theme').addEventListener('click', () => {
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+  });
+  const terms = [...document.querySelectorAll('.term')].map(row => ({ row, name: row.querySelector('dt').textContent.toLowerCase(), text: row.textContent.toLowerCase() }));
+  const search = document.getElementById('search');
+  const list = document.querySelector('dl');
+  search.addEventListener('input', () => {
+    const query = search.value.trim().toLowerCase();
+    const words = query.split(/\s+/);
+    for (const term of terms) term.row.hidden = !words.every(word => term.text.includes(word));
+    // Terms whose name matches come before terms that only mention the word.
+    const rank = term => !query || term.name.startsWith(query) ? 0 : term.name.includes(query) ? 1 : 2;
+    list.append(...[...terms].sort((a, b) => rank(a) - rank(b)).map(term => term.row));
+    document.getElementById('empty').hidden = terms.some(term => !term.row.hidden);
+  });
+})();
+</script>
+</body>
+</html>
