@@ -844,7 +844,7 @@ guide('moe',['Here is another idea. Instead of one feed-forward network, a layer
 
 listScene('lim',[['It never mixes tokens','n','If two words need to be related to each other, attention has to do it first. This half only works with what has been collected.'],
  ['Most of the compute per token is here too','y','For short texts, the feed-forward part does most of the calculations. For very long texts, attention overtakes it.'],
- ['Facts are not filed in one place','n','There is no single cell for “Paris”. That makes it hard to look up, correct or delete what a model knows.'],
+ ['Facts are not filed in one place','n','There is no single cell for “Paris”. Researchers have changed single facts by editing these layers, but doing it cleanly is still hard.'],
  ['A wider list costs memory and time','n','Doubling the width of the hidden list doubles this part of the layer. Four times the token length is a tested compromise, not a law.'],
  ['It has several names','y','Feed-forward network, FFN and MLP all mean this part. You will see all three in papers and code.']],1);
 

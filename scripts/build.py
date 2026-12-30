@@ -276,9 +276,7 @@ def _links(item: Explainer, following: Explainer | None) -> str:
     return (
         f'<a class="site-home" href="../index.html"><span>All explainers</span></a>{onward}<style>{LINK_STYLE}</style>'
         "<script>try{const o=new Set(JSON.parse(localStorage.getItem('opened'))||[]);"
-        f"o.add({slug});localStorage.setItem('opened',JSON.stringify([...o]))}}catch{{}}"
-        # A deck with an unclosed <div> has its rail inside the slide, dark on dark. Lift it out.
-        "addEventListener('DOMContentLoaded',()=>{const r=document.querySelector('#stage #rail');r&&document.body.append(r)})</script>"
+        f"o.add({slug});localStorage.setItem('opened',JSON.stringify([...o]))}}catch{{}}</script>"
     )
 
 

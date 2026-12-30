@@ -539,7 +539,7 @@ table.trace tr.gh2{opacity:.1}
   </div>
 </section>
 
-<section class="slide light g" data-id="scores" data-title="What the model returns" data-notes="Example scores for six words. A real vocabulary has around 100,000 or more.">
+<section class="slide light g" data-id="scores" data-title="What the model returns" data-notes="Example scores for six words. Real vocabularies range from about 32,000 to more than 128,000 tokens.">
   <div class="top r"><span class="eyebrow">01 · What the model returns</span><span class="right"><span class="brand">Sampling · Explained</span><span class="num"></span></span></div>
   <h2 class="one r">Not a word. <span class="l2">A score for every word.</span></h2>
   <div class="stg r"></div>
@@ -781,7 +781,7 @@ const ctx=(w,t='The cat sat on the')=>`<div class="note" style="font-size:42px;m
 
 guide('scores',['The model has read “The cat sat on the” and passed it through all its layers. What comes out is not a word.',
  'It is a <b>score for every token</b> in the vocabulary. A higher score means a better fit. These raw scores are called <b>logits</b>.',
- 'We follow six of them. “mat” fits best, “moon” hardly at all. A real model scores more than 100,000 tokens, every single time.',
+ 'We follow six of them. “mat” fits best, “moon” hardly at all. Many current models score more than 100,000 tokens, every single time.',
  'The model’s own work ends here. Choosing one token from this list is a separate, much simpler step: <b>sampling</b>.'],
  (b,st)=>{st.innerHTML=ctx('?')+gap(8)+(b>=1?chart(NW,Z.map(v=>(v+1)/4.4),{lab:(v,i)=>nz(Z[i]),hot:i=>b===2&&(i===0||i===5)}):'')});
 
@@ -858,7 +858,7 @@ guide('use',['Which settings are right? These are starting points, not rules.',
 
 listScene('lim',[['A low temperature does not make answers true','n','It makes the model repeat its most likely answer. If that answer is wrong, you get the same mistake every time.'],
  ['A high temperature does not add ideas','n','It gives more weight to words the model thinks are less likely. Some are fresh, many are just worse.'],
- ['Temperature 0 is not always repeatable','n','Tiny rounding differences on busy servers can change the top word. The same request may still give two different answers.'],
+ ['Temperature 0 is not always repeatable','n','A server handles requests in groups. The size of the group changes tiny roundings, and that can change the top word.'],
  ['A probability is not a confidence in facts','n','42% for “mat” means that it fits the text that way. It does not mean that the statement is 42% likely to be true.'],
  ['It is one of the few dials you control','y','You cannot change the model’s knowledge from outside, but you can change how it chooses.']],1);
 

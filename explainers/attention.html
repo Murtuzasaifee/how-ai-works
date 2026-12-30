@@ -810,7 +810,7 @@ guide('score',['The query of “it” is (2, 1). It will be compared with the ke
  'Multiply number by number and add. For “The”: 2×0 + 1×1 = <b>1</b>.',
  'For “cat”: 2×2 + 1×1 = <b>5</b>. A much better match.',
  'The same for the others. Each token now has a <b>score</b> that says how well it answers the query.',
- 'A high score means that the two lists point in the same direction. The learned tables are what make “it” and “cat” match.'],
+ 'A high score usually means that the two lists point in a similar direction. The learned tables are what make “it” and “cat” match.'],
  (b,st)=>{const n=[0,1,2,5,5][b];st.innerHTML=vec(QV[4],'q',0,'query of “it”','w')+gap(8)+[0,1,2,3,4].map(j=>scoreRow(j,j<n,b>=2&&j===1)).join('')});
 
 guide('weights',['The scores are 1, 5, 3, 0 and 2. To share out attention, they must become parts of a whole.',
