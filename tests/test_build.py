@@ -89,15 +89,6 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("old\n", readme)
         self.assertIn("explainers/new.html", readme)
 
-    def test_only_latest_date_is_marked_new(self):
-        self.add("old.html", page(title="Old", date="2025-01-01"))
-        self.add("a.html", page(title="A"))
-        self.add("b.html", page(title="B"))
-        build(self.root)
-        index = (self.root / "index.html").read_text()
-        self.assertEqual(index.count('class="card new"'), 2)
-        self.assertEqual(index.count('class="card"'), 1)
-
     def test_sections_must_list_each_explainer_exactly_once(self):
         self.add("a.html", page())
         for slugs, message in (([], "a"), (["a", "a"], "a"), (["a", "ghost"], "ghost")):

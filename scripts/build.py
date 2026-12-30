@@ -113,11 +113,11 @@ def _cover(root: Path, item: Explainer) -> str:
     return drawn.read_text(encoding="utf-8").strip() if drawn.is_file() else _title_cover(item.title)
 
 
-def _card(root: Path, item: Explainer, number: int, is_new: bool) -> str:
+def _card(root: Path, item: Explainer, number: int) -> str:
     search = " ".join((item.title, item.description, *item.tags)).lower()
     topics = ", ".join(item.tags)
     return (
-        f'<li class="card{" new" if is_new else ""}" data-search="{escape(search)}" data-tags="{escape("|".join(item.tags))}">'
+        f'<li class="card" data-search="{escape(search)}" data-tags="{escape("|".join(item.tags))}">'
         f'<div class="art">{_cover(root, item)}</div>'
         f'<div><h3><a href="{_href(item)}">{number}. {escape(item.title)}</a></h3>'
         f"<p>{escape(item.description)}</p>"
@@ -153,13 +153,12 @@ def _sections(root: Path, items: list[Explainer]) -> list[Section]:
 
 
 def _render(root: Path, sections: list[Section]) -> str:
-    latest = max((i.published for s in sections for i in s.explainers), default=None)
     number, blocks = 0, []
     for section in sections:
         cards = []
         for item in section.explainers:
             number += 1
-            cards.append(_card(root, item, number, item.published == latest))
+            cards.append(_card(root, item, number))
         blocks.append(
             f'<section class="part"><h2>{escape(section.title)}</h2><p>{escape(section.summary)}</p>\n'
             f"<ul>\n{chr(10).join(cards)}\n</ul></section>"

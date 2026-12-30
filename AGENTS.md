@@ -40,6 +40,8 @@ https://murtuzasaifee.github.io/how-ai-works/.
 
 ## Rules
 
+- When replacing an existing explainer with a new version, keep its three `<meta>` tags and retake
+  its preview image.
 - `README.md` is public-facing. Keep contributor and setup instructions here, not there.
 - `index.html` and the table between the `explainers:start` / `explainers:end` markers in `README.md`
   are generated. Never edit them by hand; edit `site/template.html` or `scripts/build.py`, then build.

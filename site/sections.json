@@ -2,16 +2,32 @@
   {
     "title": "Start here",
     "summary": "What a language model is made of, and how it reads text.",
-    "explainers": ["llm-anatomy", "tokenization-bpe"]
+    "explainers": [
+      "llm-anatomy",
+      "tokenization-bpe"
+    ]
   },
   {
     "title": "Inside the transformer",
     "summary": "How the model keeps track of word order.",
-    "explainers": ["rope"]
+    "explainers": [
+      "rope"
+    ]
   },
   {
     "title": "Making it fast",
-    "summary": "How attention runs efficiently on real GPUs.",
-    "explainers": ["flash-attention", "kv-cache"]
+    "summary": "How to stop the GPU waiting and repeating work.",
+    "explainers": [
+      "flash-attention",
+      "kv-cache"
+    ]
+  },
+  {
+    "title": "Fitting the cache in memory",
+    "summary": "How to shrink the KV cache, then place it well.",
+    "explainers": [
+      "attention-heads",
+      "paged-attention"
+    ]
   }
 ]

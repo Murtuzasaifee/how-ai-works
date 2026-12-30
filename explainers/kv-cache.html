@@ -447,6 +447,31 @@ table.trace tr.gh2{opacity:.1}
 #prev,#next{display:none}
 .navrow{display:flex;justify-content:flex-end;gap:14px;margin-top:14px}
 
+/* memory wall + arithmetic intensity */
+.wrow{display:grid;grid-template-columns:190px repeat(3,470px);gap:18px;align-items:center}
+.wrow .wl{font:700 26px/1.2 var(--f-mono);color:var(--hl);text-transform:uppercase;letter-spacing:.08em}
+.tile.wt{min-width:0}.tile.wt .n{font-size:58px;line-height:1.1;white-space:nowrap}.tile.wt .l b{color:var(--hl)}
+.wmap{display:grid;grid-template-columns:190px repeat(3,470px);gap:18px;font:600 24px/1 var(--f-mono);color:var(--sub);text-align:center}
+.wmap span:first-child{grid-column:2}
+.wmap span::before{content:"↓ "}
+.aiw{width:1500px;display:flex;flex-direction:column;gap:10px;padding:130px 60px 0}
+.ailab{display:grid;grid-template-columns:82.3% 1fr;font:700 24px/1.2 var(--f-mono);text-transform:uppercase;letter-spacing:.06em}
+.ailab{margin-top:6px}.ailab span:first-child{color:var(--bad);text-align:center}.ailab span:last-child{color:var(--rd);text-align:center}
+.aibar{position:relative;height:76px;border-radius:12px;background:var(--rdbg);border:1.5px solid var(--line)}
+.aiz{position:absolute;left:0;top:0;bottom:0;width:82.3%;background:rgba(204,75,75,.14);border-radius:12px 0 0 12px}
+.aimk{position:absolute;top:-8px;bottom:-8px;width:0}
+.aimk i{position:absolute;left:-4px;top:0;bottom:0;width:8px;border-radius:4px;background:var(--fg)}
+.aimk span{position:absolute;bottom:calc(100% + 10px);left:0;transform:translateX(-50%);white-space:nowrap;font:700 24px/1 var(--f-mono);padding:8px 14px;border-radius:10px;background:var(--panel);border:1.5px solid var(--line)}
+.aimk.bal i{background:var(--hl)}.aimk.bal span{bottom:calc(100% + 64px);color:var(--hl)}
+.aimk.d:first-of-type span,.aimk.d span{transform:translateX(-12%)}
+.aimk.p span{transform:translateX(-88%)}
+.aitk{position:relative;height:30px;font:500 24px/1 var(--f-mono);color:var(--sub)}
+.aitk span{position:absolute;top:4px;transform:translateX(-50%)}
+.aiax{text-align:center;font:500 24px/1 var(--f-mono);color:var(--sub);letter-spacing:.1em;text-transform:uppercase}
+[data-id="wall"] .stg>*{zoom:1.04}
+[data-id="wall"] .tile.wt{padding:22px 20px}[data-id="wall"] .stg{gap:22px}
+[data-id="ai"] .stg>*{zoom:1.06}
+
 </style>
 <div id="viewport"><div id="stage">
 <section class="slide dark g" data-id="title" data-title="Title" data-notes="A guided walk. Every press changes one thing in the picture and one sentence under it. Press P for auto-play.">
@@ -541,64 +566,78 @@ table.trace tr.gh2{opacity:.1}
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
+<section class="slide dark g" data-id="wall" data-title="The memory wall" data-notes="The chef comparison comes first and is then mapped once to the real terms: chef = calculating part (throughput), supply = memory bandwidth. H100 SXM figures are from the NVIDIA datasheet: 16-bit throughput 989 trillion calculations per second without sparsity, memory bandwidth 3.35 TB/s. 989 / 3.35 = 295.">
+  <div class="top r"><span class="eyebrow">12 · The memory wall</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <h2 class="one r">The GPU calculates faster <span class="l2">than memory can deliver.</span></h2>
+  <div class="stg r"></div>
+  <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
+</section>
+
+<section class="slide light g" data-id="ai" data-title="Arithmetic intensity" data-notes="The scale is logarithmic. Estimates, computed from the example model: 16 GB of weights = 8 billion numbers, about 2 calculations per number per token, cache of 131,072 bytes per token. They are upper limits that ignore everything except reading memory, so real speeds are lower. The point is the ratio, not the exact figure.">
+  <div class="top r"><span class="eyebrow">13 · Arithmetic intensity</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <h2 class="one r">Arithmetic intensity: <span class="l2">how much work each byte gets.</span></h2>
+  <div class="stg r"></div>
+  <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
+</section>
+
 <section class="slide dark g" data-id="blocks" data-title="Blocks" data-notes="Requests take blocks one at a time, so their blocks interleave. When one finishes its blocks are reused at once. Source: vLLM documentation.">
-  <div class="top r"><span class="eyebrow">12 · Today · memory</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">14 · Today · memory</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">Serving systems store the cache <span class="l2">in blocks.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
 <section class="slide light g" data-id="prefix" data-title="Prefix sharing" data-notes="Request 2 shares three blocks and calculates one. Then show what one changed token does. This is why prompt caching needs an exact match on the beginning.">
-  <div class="top r"><span class="eyebrow">13 · Today · reuse</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">15 · Today · reuse</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">Same beginning, <span class="l2">same blocks.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
 <section class="slide dark g" data-id="arch" data-title="Model design" data-notes="Each press changes how heads map to stored keys and values, and adds a bar. Numbers are computed for 32 heads with 128 numbers per key; the MLA size uses the rule from the DeepSeek-V2 paper.">
-  <div class="top r"><span class="eyebrow">14 · Today · model design</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">16 · Today · model design</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">Newer models store <span class="l2">less per token.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
 <section class="slide light g" data-id="shrink" data-title="Compression" data-notes="Three ways to shrink a stored cache, then the warning that all three are approximate. Percentages are computed from the picture.">
-  <div class="top r"><span class="eyebrow">15 · Today · compression</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">17 · Today · compression</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">A stored cache <span class="l2">can also be shrunk.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
 <section class="slide dark g" data-id="tiers" data-title="Storage tiers" data-notes="Follow the five blocks down the tiers while the conversation waits, and back up when the user replies. Source: NVIDIA Dynamo documentation.">
-  <div class="top r"><span class="eyebrow">16 · Today · storage</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">18 · Today · storage</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">An idle cache <span class="l2">leaves the GPU.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
 <section class="slide light g" data-id="route" data-title="Routing" data-notes="First the good case, then the bad one. In the bad case prefix B ends up stored twice.">
-  <div class="top r"><span class="eyebrow">17 · Today · many GPUs</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">19 · Today · many GPUs</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">Send the request <span class="l2">where its cache is.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
 <section class="slide dark g" data-id="life" data-title="Life of a request" data-notes="Five stages, one per press, each pointing back to an earlier scene.">
-  <div class="top r"><span class="eyebrow">18 · Putting it together</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">20 · Putting it together</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">One request, <span class="l2">start to finish.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
 <section class="slide light g" data-id="limA" data-title="What it does and does not do" data-notes="One line per press. The last line clears a common confusion: answers are still generated.">
-  <div class="top r"><span class="eyebrow">19 · Limits</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">21 · Limits</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">What the cache does, <span class="l2">and what it does not.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
 </section>
 
 <section class="slide dark g" data-id="limB" data-title="Limits in practice" data-notes="One line per press. Lifetimes and minimum lengths differ by provider and change often.">
-  <div class="top r"><span class="eyebrow">20 · Limits in practice</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
+  <div class="top r"><span class="eyebrow">22 · Limits in practice</span><span class="right"><span class="brand">KV Cache · Deep dive</span><span class="num"></span></span></div>
   <h2 class="one r">Eight limits <span class="l2">to know in practice.</span></h2>
   <div class="stg r"></div>
   <div class="capbar r"><p class="capt"></p><div class="capctl"><div class="bdots"></div><div class="rw"><span class="bn"></span><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div></div></div>
@@ -644,7 +683,7 @@ table.trace tr.gh2{opacity:.1}
 <div class="scard"><div class="slab">Mechanism</div><p class="srcl"><b>Vaswani et al., 2017.</b> Attention Is All You Need.</p><p class="srcl"><b>Hugging Face Transformers docs.</b> Caching; past_key_values.</p>
 <div class="slab" style="margin-top:10px">Model design</div><p class="srcl"><b>Shazeer, 2019.</b> Multi-query attention.</p><p class="srcl"><b>Ainslie et al., 2023.</b> Grouped-query attention.</p><p class="srcl"><b>DeepSeek-V2 (2024), DeepSeek-V3 report.</b> Multi-head latent attention.</p>
 <div class="slab" style="margin-top:10px">Compression</div><p class="srcl"><b>KIVI, H2O, SnapKV.</b> Quantization and token selection.</p></div>
-<div class="scard"><div class="slab">Serving systems</div><p class="srcl"><b>Kwon et al., 2023; vLLM docs.</b> PagedAttention, automatic prefix caching.</p><p class="srcl"><b>NVIDIA Dynamo docs.</b> KV block manager, offloading, routing.</p><p class="srcl"><b>OpenAI and Anthropic docs.</b> Prompt caching lifetimes and minimum lengths.</p><p class="srcl"><b>Gu et al., ICML 2025.</b> Auditing Prompt Caching in Language Model APIs.</p>
+<div class="scard"><div class="slab">Serving systems</div><p class="srcl"><b>Kwon et al., 2023; vLLM docs.</b> PagedAttention, automatic prefix caching.</p><p class="srcl"><b>NVIDIA Dynamo docs.</b> KV block manager, offloading, routing.</p><p class="srcl"><b>NVIDIA H100 datasheet.</b> Throughput and memory bandwidth.</p><p class="srcl"><b>Wulf and McKee, 1995; Williams et al., 2009.</b> Memory wall; arithmetic intensity (Roofline).</p><p class="srcl"><b>OpenAI and Anthropic docs.</b> Prompt caching lifetimes and minimum lengths.</p><p class="srcl"><b>Gu et al., ICML 2025.</b> Auditing Prompt Caching in Language Model APIs.</p>
 <div class="slab" style="margin-top:10px">Surveys</div><p class="srcl"><b>Xu, Khaira, Singh, 2026.</b> KV Cache Optimization Strategies (arXiv 2603.20397).</p><p class="srcl"><b>Jiang et al., ACL Findings 2026.</b> System-aware KV cache optimization.</p></div></div></div>
   <div class="navrow r"><button class="btn ghost sm bk" type="button">◂ Back</button><button class="btn sm nx" type="button">Next ▸</button></div>
 </section>
@@ -889,7 +928,40 @@ guide('gpu',['The model runs on a <b>GPU</b>: a processor built to do many calcu
    {tick(t,dt){if(RM)return;pA+=dt/0.55;if(pA>=1){pA=0;nA++}if(bt>=1){pB+=dt/4.4;if(pB>=1){pB=0;nB++}}
      $('#rdA').style.width=pA*100+'%';$('#rdB').style.width=pB*100+'%';$('#rdAc').firstChild.textContent=nA;$('#rdBc').firstChild.textContent=nB}})})();
 
-/* 12 · blocks */
+/* 12 · the memory wall */
+guide('wall',['A comparison first. A chef can cook <b>100 dishes</b> per second. The kitchen can supply ingredients for only <b>20 dishes</b> per second.',
+ 'So only 20 dishes leave the kitchen each second. The chef waits 80% of the time. A faster chef would change nothing. Only a faster supply would.',
+ 'A GPU has the same two speeds. The chef is its calculating part. Its speed is the <b>throughput</b>: calculations per second. For an NVIDIA H100, about 989 trillion.',
+ 'The supply is the <b>memory bandwidth</b>: how many bytes per second can be moved from GPU memory to the calculating part. For the H100, 3.35 trillion.',
+ 'Divide the two. In the time one byte arrives, this GPU could do about <b>295 calculations</b>. A task that does fewer per byte leaves the GPU waiting for memory.',
+ 'For decades, calculating speed has grown faster than memory speed. This widening gap is called the <b>memory wall</b>.'],
+ (b,st)=>{const row=(lab,a,c,d,gh)=>`<div class="wrow ${gh?'gh':''}"><span class="wl">${lab}</span>${a}${c}${d}</div>`,T=(n,l,c,on,pop)=>`<div class="tile wt ${c||''} ${on?'':'hid'} ${pop?'pop':''}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  st.innerHTML=row('Kitchen',T('100','dishes per second<br>the chef can cook','',1),T('20','dishes per second<br>the kitchen can supply','',1),T('20','dishes per second<br>actually served','bad',b>=1,b===1),b>=2)+
+   `<div class="wmap ${b>=2?'':'hid'}"><span>chef = calculating part</span><span class="${b>=3?'':'hid'}">supply = memory</span><span class="${b>=4?'':'hid'}">&nbsp;</span></div>`+
+   row(b>=2?'GPU · H100':'',T('989 trillion','calculations per second<br><b>throughput</b>','',b>=2,b===2),T('3.35 trillion','bytes per second<br><b>memory bandwidth</b>','',b>=3,b===3),T('295','calculations possible<br>per byte delivered','good',b>=4,b===4))+
+   `<div class="note">${b===5?'calculating speed grows faster than memory speed → <b>the memory wall</b>':''}</div>`});
+
+/* 13 · arithmetic intensity */
+guide('ai',['<b>Arithmetic intensity</b> is the number of calculations a task does for every byte it reads from memory. In the kitchen: how much cooking each ingredient gets.',
+ 'Put it on a scale. This GPU balances at 295 calculations per byte. Below that, memory is the limit and the GPU waits. Above it, calculation is the limit.',
+ 'One decode step for one request: every weight is read once and used for about 2 calculations. A weight is 2 bytes. That is about <b>1 calculation per byte</b>.',
+ 'So decode sits far on the memory side. The GPU could calculate about 62,000 tokens per second, but memory can deliver the 16 GB of weights only about 209 times per second.',
+ 'The KV cache must be read at every step too. A cache of 128,000 tokens is 16.8 GB, as much as the model itself. The limit falls to about 102 steps per second.',
+ 'Serving many requests together helps the weights: they are read once and used for every request. With 32 requests, the intensity for the weights is about 32.',
+ 'The cache gets no such help. Each request reads its own. With 32 requests of 8,000 tokens, 33.6 GB of cache is read per step. So a smaller cache also means faster decoding.',
+ 'Prefill is the opposite case. 1,000 prompt tokens are processed together, so each weight is used 1,000 times. Calculation is the limit, and memory is not.'],
+ (b,st)=>{const X=v=>Math.log10(v)/3*100,mk=(v,l,c,on,pop)=>on?`<div class="aimk ${c} ${pop?'pop':''}" style="left:${X(v)}%"><i></i><span>${l}</span></div>`:'';
+  const tiles=[`<div class="tile wt"><div class="n">calculations ÷ bytes read</div><div class="l">arithmetic intensity</div></div>`,'',
+   tile('≈ 1','calculation per byte · decode, one request','bad'),
+   tile('62,000','tokens per second the GPU could calculate')+tile('209','steps per second memory can deliver','bad'),
+   tile('16 GB','weights, read every step')+tile('+ 16.8 GB','KV cache, read every step')+tile('102','steps per second','bad'),
+   tile('≈ 32','calculations per byte · weights, 32 requests','good'),
+   tile('16 GB','weights · read once for all 32')+tile('33.6 GB','caches · one per request','bad'),
+   tile('≈ 1,000','calculations per byte · prefill, 1,000 tokens','good')][b];
+  st.innerHTML=`<div class="aiw ${b>=1?'':'hid'}"><div class="aibar"><div class="aiz"></div>${mk(295,'balance of this GPU · 295','bal',1)}${mk(1,'decode, one request','d',b>=2,b===2)}${mk(32,'decode, 32 requests · weights only','d',b>=5,b===5)}${mk(1000,'prefill','p',b>=7,b===7)}</div><div class="aitk"><span style="left:0">1</span><span style="left:33.33%">10</span><span style="left:66.67%">100</span><span style="left:100%">1,000</span></div><div class="aiax">calculations per byte read</div><div class="ailab"><span>memory is the limit · the GPU waits</span><span>calculation is the limit</span></div></div>`+
+   `<div class="tiles" style="min-height:150px">${tiles}</div>`});
+
+/* 14 · blocks */
 (()=>{const EV=[['A',1],['B',1],['A',1],['C',1],['B',1],['A',1],['C',1],['B',0],['D',1],['D',1]],CNT=[0,0,1,7,7,8,10];let cnt=0,from=0,acc=0,bt=0,stEl=null;
   function paint(){const b=bt,pool=Array(18).fill(null),tab={},fresh=[];for(let k=0;k<cnt;k++){const[r,a]=EV[k];if(a){const f=pool.indexOf(null);pool[f]=r;(tab[r]=tab[r]||[]).push(f);if(k>=from)fresh.push(f)}else{tab[r].forEach(f=>pool[f]=null);delete tab[r]}}
     stEl.innerHTML=`<div class="biglab">GPU memory · pool of blocks</div><div class="pool ${b===0?'gh':''}">${pool.map((r,k)=>`<i class="${r||''} ${fresh.includes(k)?'pop':''}">${r?'Req '+r:'free'}</i>`).join('')}</div>`+
